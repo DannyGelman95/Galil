@@ -7,6 +7,7 @@ on:
       - "Website/**"
       - "Employee Portal/**"
       - "Welcome/**"
+      - "Dashboard/**"
       - "tools/model-studio-redirect.html"
       - "tools/defense-news.js"
       - ".github/workflows/deploy-pages.yml"
@@ -50,7 +51,8 @@ jobs:
       # The published site: the website (Website/dist) at the root, and the
       # Employee Portal — WorkDesk, Taskana, the Handbook, the Knowledge Base,
       # HR and the install guide — unchanged under /employee-portal/, and the
-      # standalone welcome page that invites employees to it under /welcome/.
+      # standalone welcome page that invites employees to it under /welcome/, and
+      # the project dashboard under /dashboard/.
       # Model Studio lives in the portal (/employee-portal/studio/); its first
       # address, /model-studio/, sends people there.
       - name: Assemble the published site
@@ -60,6 +62,7 @@ jobs:
           cp -r Website/dist/. pages-dist/
           cp -r "Employee Portal" pages-dist/employee-portal
           cp -r Welcome pages-dist/welcome
+          cp -r Dashboard pages-dist/dashboard
           mkdir -p pages-dist/model-studio
           cp tools/model-studio-redirect.html pages-dist/model-studio/index.html
 

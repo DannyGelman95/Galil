@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GALIL — Project dashboard</title>
+<!--
+  GALIL project dashboard — a standalone, read-only page.
+  It never writes anything. It reads WorkDesk's data (clients, projects, work
+  orders, budgets, assignments, time entries) from one of three places:
+    1. GitHub   the workdesk-data branch, with the same access token the Employee
+                Portal keeps in this browser (same web address, so it is shared)
+    2. A file   a WorkDesk backup (Management → Data → Export), opened from disk
+    3. Demo     made-up data, to see how the page works
+  No libraries, no build step.
+-->
+<style>
+:root{--bg:#F7F9FD;--card:#fff;--ink:#1C2D4A;--muted:#575E6B;--line:#D0D8E7;--wash:#E8EDF6;--navy:#1F3A66;--orange:#F08A24;--orange-ink:#B5600E;
+  --ok:#2E8B63;--warn:#C9820A;--bad:#C2362F;--info:#2563EB;--ok-bg:#E3F4EC;--warn-bg:#FCF1DA;--bad-bg:#FBE6E4;--info-bg:#E4ECFD}
+@media(prefers-color-scheme:dark){:root{--bg:#0D1119;--card:#151B25;--ink:#E7ECF5;--muted:#9AA6BA;--line:#283144;--wash:#1C2433;--navy:#8FB0E8;--orange:#F5A04A;--orange-ink:#F5A04A;
+  --ok:#4FC391;--warn:#E8B04A;--bad:#F0807A;--info:#7AA2F7;--ok-bg:#12302A;--warn-bg:#33290F;--bad-bg:#3A1A1A;--info-bg:#16264A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+@media(prefers-color-scheme:dark){header{background:#16213A}}
+header h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
+header h1 b{color:var(--orange)}
+header .src{margin-inline-start:auto;font-size:12px;opacity:.85}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+.btn:hover{border-color:var(--orange)}
+header .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+main{max-width:1280px;margin:0 auto;padding:18px 22px 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .n{font-size:26px;font-weight:700;line-height:1.1}
+.kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
+.kpi.bad .n{color:var(--bad)}.kpi.warn .n{color:var(--warn)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar input[type=search],.bar select{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+.bar label.chk{display:flex;gap:5px;align-items:center;color:var(--muted)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--orange);font-weight:600}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 12px;text-align:start;border-bottom:1px solid var(--wash);vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--bg);position:sticky;top:0;white-space:nowrap}
+tr.client td{background:var(--wash);font-weight:650}
+tr.client td small{font-weight:400;color:var(--muted);margin-inline-start:8px}
+td.num,th.num{text-align:end;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;background:var(--wash);white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--info-bg);color:var(--info)}
+.meter{height:8px;background:var(--wash);border-radius:99px;overflow:hidden;min-width:90px;position:relative}
+.meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.meter.warn i{background:var(--warn)}.meter.bad i{background:var(--bad)}.meter.none i{background:var(--line)}
+.cell{display:flex;gap:8px;align-items:center}.cell .meter{flex:1}.cell span{min-width:42px;text-align:end;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.empty{padding:34px;text-align:center;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:14px}
+.risk{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--wash);align-items:flex-start}
+.risk:last-child{border:0}.risk .t{flex:1}.risk .t small{display:block;color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:460px;width:92%}
+dialog::backdrop{background:rgba(10,16,28,.5)}
+dialog h2{margin:0 0 8px;font-size:16px}dialog input[type=password]{width:100%;margin:8px 0;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.err{color:var(--bad);margin:6px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>GALIL</b> Project dashboard</h1>
+  <span class="src" id="src">No data loaded</span>
+  <button class="btn" id="bGit" type="button">Load from GitHub</button>
+  <button class="btn" id="bFile" type="button">Open backup file…</button>
+  <button class="btn" id="bDemo" type="button">Demo data</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main id="app"><div class="empty">Choose a data source above. <b>Load from GitHub</b> reads WorkDesk live; <b>Demo data</b> shows how the page works.</div></main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h2>Connect to GitHub</h2>
+    <p class="muted" style="margin:0">Paste a GitHub access token that can read the <code>workdesk-data</code> branch. It is kept in this browser only (the Employee Portal uses the same one).</p>
+    <input type="password" id="tok" placeholder="GitHub access token" autocomplete="off">
+    <div class="err" id="dlgErr"></div>
+    <div class="row"><button class="btn" value="cancel" type="button" id="dlgCancel">Cancel</button><button class="btn" id="dlgOk" value="ok">Connect</button></div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+/* ---------------- settings: the same repository and branch as Employee Portal/config.js ---------------- */
+var CFG = { owner: "DannyGelman95", repo: "Galil", branch: "workdesk-data", path: "workdesk/workdesk-data.json", tokenKey: "galil-portal-github-token" };
+var DAY = 864e5;
+var STATE = { db: null, source: "", tab: "overview", flt: { client: "", status: "", q: "", internal: false, done: false } };
+
+/* ---------------- small helpers ---------------- */
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; }); }
+function $(id) { return document.getElementById(id); }
+function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function parseD(s) { if (!s) return null; var p = String(s).slice(0, 10).split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]); return isNaN(d) ? null : d; }
+function todayD() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function daysBetween(a, b) { return Math.round((b - a) / DAY); }
+function fmt(n, dp) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: dp == null ? 0 : dp }); }
+function fmtDate(s) { var d = parseD(s); return d ? d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
+function entryHours(e) { return (+e.red || 0) + (+e.yellow || 0) + (+e.blue || 0); }
+function byId(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; }
+function userName(U, id) { var u = U[id]; return u ? (u.name || u.fullName || ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.email || id) : "—"; }
+
+/* ---------------- the numbers ---------------- */
+/* Everything the page shows is computed here from the WorkDesk records. */
+function compute(db) {
+  var today = todayD(), t0 = today.getTime();
+  var C = byId(db.clients), U = byId(db.users), W = byId(db.workOrders);
+  var monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+  var P = {}, out = { today: today, clients: C, users: U, projects: [], wos: [], people: {} };
+
+  (db.projects || []).forEach(function (p) {
+    P[p.id] = { p: p, client: C[p.clientId], hours: 0, hours30: 0, hoursMonth: 0, last: null, budgetHours: 0, budgetMoney: 0, rate: 0, wos: [], people: {} };
+  });
+  (db.workOrders || []).forEach(function (w) {
+    var rec = { w: w, project: P[w.projectId], hours: 0, budgetHours: 0, budgetMoney: 0, basis: "", units: 0, produced: 0, unitName: "" };
+    W[w.id] = rec; out.wos.push(rec); if (rec.project) rec.project.wos.push(rec);
+  });
+  (db.budgets || []).forEach(function (b) {
+    var pr = P[b.projectId], wo = b.workOrderId && W[b.workOrderId] && W[b.workOrderId].project ? W[b.workOrderId] : null;
+    if (!pr && wo) pr = wo.project;
+    if (pr) { pr.budgetHours += +b.hours || 0; if (b.basis === "Money") pr.budgetMoney += +b.amount || 0; if (+b.rate) pr.rate = +b.rate; }
+    if (wo) { wo.budgetHours += +b.hours || 0; wo.basis = b.basis || ""; if (b.basis === "Money") wo.budgetMoney += +b.amount || 0; wo.units += +b.units || 0; wo.produced += +b.produced || 0; wo.unitName = b.unitName || ""; }
+  });
+  (db.entries || []).forEach(function (e) {
+    if (e.type && e.type !== "Work") return;                       // sick and vacation are not project time
+    if (e.status === "rejected" || e.status === "draft") return;
+    var h = entryHours(e), pr = P[e.projectId], d = parseD(e.date); if (!pr || !h || !d) return;
+    pr.hours += h;
+    if (t0 - d.getTime() <= 30 * DAY) pr.hours30 += h;
+    if (d.getTime() >= monthStart) pr.hoursMonth += h;
+    if (!pr.last || d > pr.last) pr.last = d;
+    var u = e.assignee; if (u) pr.people[u] = (pr.people[u] || 0) + h;
+    var wo = W[e.workOrderId]; if (wo && wo.w) wo.hours += h;
+    if (u) { var pp = out.people[u] = out.people[u] || { id: u, hours30: 0, hoursMonth: 0, allowance: 0, onAllowance: 0, projects: {} }; if (t0 - d.getTime() <= 30 * DAY) pp.hours30 += h; if (d.getTime() >= monthStart) pp.hoursMonth += h; pp.projects[e.projectId] = true; }
+  });
+  (db.assignments || []).forEach(function (a) {
+    var pp = out.people[a.userId] = out.people[a.userId] || { id: a.userId, hours30: 0, hoursMonth: 0, allowance: 0, onAllowance: 0, projects: {} };
+    pp.projects[a.projectId] = true; pp.allowance += +a.allowanceHours || 0;
+    var pr = P[a.projectId]; if (pr && a.userId) pr.people[a.userId] = pr.people[a.userId] || 0;
+  });
+  Object.keys(out.people).forEach(function (u) {          // hours used against allowances = hours on the assigned work orders
+    var pp = out.people[u]; (db.assignments || []).forEach(function (a) { if (a.userId === u && +a.allowanceHours) { var wo = a.workOrderId ? W[a.workOrderId] : null; if (wo) pp.onAllowance += hoursBy(db, u, wo.w.id); } });
+  });
+
+  Object.keys(P).forEach(function (id) {
+    var r = P[id], p = r.p, end = parseD(p.endDate), flags = [];
+    r.end = end; r.burn = r.budgetHours ? r.hours / r.budgetHours : null;
+    r.open = p.status !== "Done" && p.status !== "On hold";
+    r.daysLeft = end ? daysBetween(today, end) : null;
+    r.idle = r.last ? daysBetween(r.last, today) : null;
+    if (r.open && r.daysLeft != null && r.daysLeft < 0) flags.push({ k: "bad", t: "Overdue by " + (-r.daysLeft) + " d", s: 3 });
+    else if (r.open && r.daysLeft != null && r.daysLeft <= 14) flags.push({ k: "warn", t: "Due in " + r.daysLeft + " d", s: 2 });
+    if (p.status === "Blocked") flags.push({ k: "bad", t: "Blocked", s: 3 });
+    if (p.status === "Pending Information") flags.push({ k: "warn", t: "Waiting for information", s: 2 });
+    if (r.burn != null && r.burn > 1) flags.push({ k: "bad", t: "Over budget (" + Math.round(r.burn * 100) + "%)", s: 3 });
+    else if (r.burn != null && r.burn >= .85 && r.open) flags.push({ k: "warn", t: "Budget " + Math.round(r.burn * 100) + "% used", s: 2 });
+    if (r.open && p.status !== "Blocked" && r.idle != null && r.idle > 14 && !(p.isWoTracked === false)) flags.push({ k: "warn", t: "No time recorded for " + r.idle + " d", s: 1 });
+    if (r.open && r.last == null && p.startDate && parseD(p.startDate) < today && p.isWoTracked !== false) flags.push({ k: "warn", t: "No time recorded yet", s: 1 });
+    r.flags = flags.sort(function (a, b) { return b.s - a.s; });
+    r.health = flags.some(function (f) { return f.k === "bad"; }) ? "bad" : flags.some(function (f) { return f.k === "warn"; }) ? "warn" : "ok";
+    r.internal = !!(r.client && r.client.isInternal);
+    out.projects.push(r);
+  });
+  return out;
+}
+function hoursBy(db, user, wo) { var t = 0; (db.entries || []).forEach(function (e) { if (e.assignee === user && e.workOrderId === wo && (!e.type || e.type === "Work") && e.status !== "rejected" && e.status !== "draft") t += entryHours(e); }); return t; }
+
+/* ---------------- rendering ---------------- */
+function chip(k, t) { return "<span class=\"chip " + k + "\">" + esc(t) + "</span>"; }
+function statusChip(s) { var k = { "Active": "ok", "WIP": "info", "Final Draft": "info", "Blocked": "bad", "Pending Information": "warn", "Pending Review": "warn", "Done": "", "On hold": "" }[s]; return chip(k == null ? "" : k, s || "—"); }
+function meter(r, label) {
+  if (r == null) return "<div class=\"cell\"><div class=\"meter none\"><i style=\"width:0\"></i></div><span class=\"muted\">no budget</span></div>";
+  var k = r > 1 ? "bad" : r >= .85 ? "warn" : "";
+  return "<div class=\"cell\"><div class=\"meter " + k + "\"><i style=\"width:" + Math.min(100, Math.round(r * 100)) + "%\"></i></div><span>" + (label || Math.round(r * 100) + "%") + "</span></div>";
+}
+function visible(M) {
+  var f = STATE.flt, q = f.q.trim().toLowerCase();
+  return M.projects.filter(function (r) {
+    if (r.internal && !f.internal) return false;
+    if (!f.done && r.p.status === "Done") return false;
+    if (f.client && r.p.clientId !== f.client) return false;
+    if (f.status && r.p.status !== f.status) return false;
+    if (q) { var hay = ((r.p.name || "") + " " + (r.p.code || "") + " " + (r.client ? r.client.name : "") + " " + userName(M.users, r.p.ownerUserId)).toLowerCase(); if (hay.indexOf(q) < 0) return false; }
+    return true;
+  });
+}
+
+function render() {
+  var app = $("app");
+  if (!STATE.db) return;
+  var M = STATE.M = compute(STATE.db), rows = visible(M), f = STATE.flt;
+  var open = rows.filter(function (r) { return r.open; });
+  var clientsWith = {}; rows.forEach(function (r) { clientsWith[r.p.clientId] = 1; });
+  var bad = rows.filter(function (r) { return r.open && r.health === "bad"; }).length, warn = rows.filter(function (r) { return r.open && r.health === "warn"; }).length;
+  var bh = 0, hh = 0; open.forEach(function (r) { if (r.budgetHours) { bh += r.budgetHours; hh += r.hours; } });
+  var monthH = 0; rows.forEach(function (r) { monthH += r.hoursMonth; });
+  var statuses = {}; M.projects.forEach(function (r) { if (r.p.status) statuses[r.p.status] = 1; });
+
+  var h = "<div class=\"kpis\">" +
+    kpi(open.length, "Open projects", "") + kpi(Object.keys(clientsWith).length, "Clients", "") +
+    kpi(fmt(monthH) + " h", "Hours this month", "") + kpi(bh ? Math.round(hh / bh * 100) + "%" : "—", "Budget used (open projects)", bh && hh / bh > 1 ? "bad" : hh / bh >= .85 ? "warn" : "") +
+    kpi(bad, "Projects in trouble", bad ? "bad" : "") + kpi(warn, "Projects to watch", warn ? "warn" : "") + "</div>";
+
+  h += "<div class=\"bar\"><input type=\"search\" id=\"fq\" placeholder=\"Search project, client, owner…\" value=\"" + esc(f.q) + "\">" +
+    "<select id=\"fc\"><option value=\"\">All clients</option>" + (STATE.db.clients || []).filter(function (c) { return f.internal || !c.isInternal; }).sort(byName).map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>" +
+    "<select id=\"fs\"><option value=\"\">All statuses</option>" + Object.keys(statuses).map(function (s) { return "<option" + (f.status === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</select>" +
+    "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> Show Done</label>" +
+    "<label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> Include internal</label></div>";
+
+  var tabs = [["overview", "Clients & projects"], ["budget", "Budget & hours"], ["risk", "Deadlines & risk"], ["team", "Team workload"]];
+  h += "<div class=\"tabs\" role=\"tablist\">" + tabs.map(function (t) { return "<button role=\"tab\" data-tab=\"" + t[0] + "\" aria-selected=\"" + (STATE.tab === t[0]) + "\">" + t[1] + "</button>"; }).join("") + "</div>";
+  h += ({ overview: tabOverview, budget: tabBudget, risk: tabRisk, team: tabTeam }[STATE.tab])(M, rows);
+  app.innerHTML = h;
+
+  $("fq").addEventListener("input", function (e) { f.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $("fq"); q.focus(); q.setSelectionRange(pos, pos); });
+  $("fc").addEventListener("change", function (e) { f.client = e.target.value; render(); });
+  $("fs").addEventListener("change", function (e) { f.status = e.target.value; render(); });
+  $("fd").addEventListener("change", function (e) { f.done = e.target.checked; render(); });
+  $("fi").addEventListener("change", function (e) { f.internal = e.target.checked; if (!f.internal) { var c = (STATE.db.clients || []).filter(function (x) { return x.id === f.client; })[0]; if (c && c.isInternal) f.client = ""; } render(); });
+  Array.prototype.forEach.call(app.querySelectorAll("[data-tab]"), function (b) { b.addEventListener("click", function () { STATE.tab = b.getAttribute("data-tab"); render(); }); });
+}
+function byName(a, b) { return String(a.name).localeCompare(String(b.name)); }
+function kpi(n, l, k) { return "<div class=\"kpi " + k + "\"><div class=\"n\">" + esc(n) + "</div><div class=\"l\">" + esc(l) + "</div></div>"; }
+
+function tabOverview(M, rows) {
+  if (!rows.length) return "<div class=\"panel empty\">No projects match the filters.</div>";
+  var groups = {}; rows.forEach(function (r) { (groups[r.p.clientId] = groups[r.p.clientId] || []).push(r); });
+  var ids = Object.keys(groups).sort(function (a, b) { return String((M.clients[a] || {}).name).localeCompare(String((M.clients[b] || {}).name)); });
+  var h = "<div class=\"panel\"><table><thead><tr><th>Project</th><th>Status</th><th>Owner</th><th>Ends</th><th>Budget used</th><th class=\"num\">Hours</th><th>Health</th></tr></thead><tbody>";
+  ids.forEach(function (cid) {
+    var c = M.clients[cid], list = groups[cid].sort(function (a, b) { return String(a.p.name).localeCompare(String(b.p.name)); });
+    var tot = list.reduce(function (s, r) { return s + r.hours; }, 0), o = list.filter(function (r) { return r.open; }).length;
+    h += "<tr class=\"client\"><td colspan=\"7\">" + esc(c ? c.name : "(no client)") + "<small>" + o + " open · " + list.length + " total · " + fmt(tot) + " h recorded</small></td></tr>";
+    list.forEach(function (r) {
+      h += "<tr><td>" + esc(r.p.name) + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td>" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num\">" + fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "") + "</td><td>" + (r.flags.length ? r.flags.slice(0, 2).map(function (x) { return chip(x.k, x.t); }).join(" ") : chip("ok", "On track")) + "</td></tr>";
+    });
+  });
+  return h + "</tbody></table></div><div class=\"note\">Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.</div>";
+}
+
+function tabBudget(M, rows) {
+  var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
+  var wos = M.wos.filter(function (w) { return w.project && ids[w.project.p.id] && (w.budgetHours || w.hours); }).sort(function (a, b) { return burnOf(b) - burnOf(a); });
+  var h = "<div class=\"panel\"><table><thead><tr><th>Work order</th><th>Project</th><th>Basis</th><th>Budget used</th><th class=\"num\">Hours</th><th class=\"num\">Budget</th><th class=\"num\">Left</th><th>Delivered</th></tr></thead><tbody>";
+  wos.forEach(function (w) {
+    var burn = w.budgetHours ? w.hours / w.budgetHours : null;
+    var money = w.basis === "Money" && w.budgetMoney ? "₪" + fmt(w.budgetMoney) : w.budgetHours ? fmt(w.budgetHours) + " h" : "—";
+    h += "<tr><td>" + esc(w.w.code || w.w.id) + "<div class=\"muted\">" + esc(w.w.title || "") + "</div></td><td>" + esc(w.project.p.name) + "<div class=\"muted\">" + esc(w.project.client ? w.project.client.name : "") + "</div></td><td>" + esc(w.basis || "—") + "</td><td>" + meter(burn) + "</td><td class=\"num\">" + fmt(w.hours) + "</td><td class=\"num\">" + money + "</td><td class=\"num\">" + (w.budgetHours ? fmt(w.budgetHours - w.hours) + " h" : "—") + "</td><td>" + (w.units ? meter(w.produced / w.units, fmt(w.produced) + "/" + fmt(w.units) + " " + esc(w.unitName)) : "<span class=\"muted\">—</span>") + "</td></tr>";
+  });
+  if (!wos.length) h += "<tr><td colspan=\"8\" class=\"empty\">No work orders with a budget or recorded hours.</td></tr>";
+  var months = monthlyHours(STATE.db, ids);
+  return h + "</tbody></table></div>" + "<div class=\"card\" style=\"margin-top:14px\"><h3>Hours per month on these projects</h3>" + barChart(months) + "</div>" +
+    "<div class=\"note\">Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.</div>";
+}
+function burnOf(w) { return w.budgetHours ? w.hours / w.budgetHours : -1; }
+function monthlyHours(db, ids) {
+  var m = {}, now = todayD(), keys = [];
+  for (var i = 5; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); keys.push(k); m[k] = 0; }
+  (db.entries || []).forEach(function (e) { if ((e.type && e.type !== "Work") || e.status === "rejected" || e.status === "draft" || !ids[e.projectId]) return; var k = String(e.date || "").slice(0, 7); if (k in m) m[k] += entryHours(e); });
+  return keys.map(function (k) { return { k: k, v: m[k] }; });
+}
+function barChart(data) {
+  var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1])), W = 560, H = 130, bw = W / data.length;
+  var s = "<svg viewBox=\"0 0 " + W + " " + (H + 44) + "\" style=\"width:100%;max-width:560px\" role=\"img\" aria-label=\"Hours per month\">";
+  data.forEach(function (d, i) {
+    var bh = Math.round(d.v / max * H), x = i * bw + bw * .18;
+    s += "<rect x=\"" + x + "\" y=\"" + (H - bh + 18) + "\" width=\"" + (bw * .64) + "\" height=\"" + bh + "\" rx=\"4\" fill=\"var(--orange)\"/><text x=\"" + (x + bw * .32) + "\" y=\"" + (H - bh + 13) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--ink)\">" + fmt(d.v) + "</text><text x=\"" + (x + bw * .32) + "\" y=\"" + (H + 36) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">" + d.k.slice(2).replace("-", "/") + "</text>";
+  });
+  return s + "</svg>";
+}
+
+function tabRisk(M, rows) {
+  var items = [];
+  rows.forEach(function (r) { if (r.open) r.flags.forEach(function (f) { items.push({ r: r, f: f }); }); });
+  items.sort(function (a, b) { return b.f.s - a.f.s || (a.r.daysLeft == null ? 9e3 : a.r.daysLeft) - (b.r.daysLeft == null ? 9e3 : b.r.daysLeft); });
+  var up = rows.filter(function (r) { return r.open && r.end; }).sort(function (a, b) { return a.end - b.end; }).slice(0, 12);
+  var h = "<div class=\"grid2\"><div class=\"card\"><h3>Needs attention (" + items.length + ")</h3>";
+  if (!items.length) h += "<div class=\"empty\">Nothing flagged. Every open project is on track.</div>";
+  items.slice(0, 40).forEach(function (i) { h += "<div class=\"risk\">" + chip(i.f.k, i.f.t) + "<div class=\"t\">" + esc(i.r.p.name) + "<small>" + esc(i.r.client ? i.r.client.name : "") + " · " + esc(userName(M.users, i.r.p.ownerUserId)) + "</small></div></div>"; });
+  h += "</div><div class=\"card\"><h3>Next end dates</h3>";
+  if (!up.length) h += "<div class=\"empty\">No open project has an end date.</div>";
+  up.forEach(function (r) { var k = r.daysLeft < 0 ? "bad" : r.daysLeft <= 14 ? "warn" : ""; h += "<div class=\"risk\">" + chip(k, r.daysLeft < 0 ? (-r.daysLeft) + " d late" : r.daysLeft === 0 ? "today" : "in " + r.daysLeft + " d") + "<div class=\"t\">" + esc(r.p.name) + "<small>" + fmtDate(r.p.endDate) + " · " + esc(r.client ? r.client.name : "") + "</small></div></div>"; });
+  return h + "</div></div><div class=\"note\">Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days.</div>";
+}
+
+function tabTeam(M, rows) {
+  var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
+  var list = Object.keys(M.people).map(function (u) { return M.people[u]; }).filter(function (p) { return Object.keys(p.projects).some(function (id) { return ids[id]; }); })
+    .sort(function (a, b) { return b.hours30 - a.hours30; });
+  var weekly = +(STATE.db.settings && STATE.db.settings.weeklyHours) || 42;
+  var cap = weekly * 30 / 7;
+  var h = "<div class=\"panel\"><table><thead><tr><th>Person</th><th class=\"num\">Projects</th><th>Last 30 days</th><th class=\"num\">This month</th><th>Allowance used</th></tr></thead><tbody>";
+  list.forEach(function (p) {
+    var n = Object.keys(p.projects).filter(function (id) { return ids[id]; }).length, u = M.users[p.id];
+    if (u && u.isActive === false) return;
+    h += "<tr><td>" + esc(userName(M.users, p.id)) + "</td><td class=\"num\">" + n + "</td><td>" + meter(p.hours30 / cap, fmt(p.hours30) + " h") + "</td><td class=\"num\">" + fmt(p.hoursMonth) + " h</td><td>" + (p.allowance ? meter(p.onAllowance / p.allowance, fmt(p.onAllowance) + "/" + fmt(p.allowance)) : "<span class=\"muted\">—</span>") + "</td></tr>";
+  });
+  if (!list.length) h += "<tr><td colspan=\"5\" class=\"empty\">No assignments or time on these projects.</td></tr>";
+  return h + "</tbody></table></div><div class=\"note\">“Last 30 days” compares the hours with a full load of " + weekly + " h a week. Allowance used = hours on the work orders a person is assigned to, against the allowance hours granted.</div>";
+}
+
+/* ---------------- data sources ---------------- */
+function load(db, label) {
+  if (!db || !Array.isArray(db.projects)) throw new Error("That isn't WorkDesk data.");
+  ["clients", "projects", "workOrders", "budgets", "assignments", "entries", "users"].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
+  STATE.db = db; STATE.source = label; STATE.flt = { client: "", status: "", q: "", internal: false, done: false };
+  $("src").textContent = label; render();
+}
+function fail(m) { $("app").innerHTML = "<div class=\"empty\" style=\"color:var(--bad)\">" + esc(m) + "</div>"; }
+function unwrap(o) { return o && o.app === "galil-workdesk" && o.data ? o.data : o; }
+
+function fromGitHub(token) {
+  var url = "https://api.github.com/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(CFG.branch);
+  return fetch(url, { headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw+json" } }).then(function (res) {
+    if (res.status === 401 || res.status === 403) throw new Error("GitHub refused the token. Check that it can read " + CFG.owner + "/" + CFG.repo + ".");
+    if (res.status === 404) throw new Error("No WorkDesk data found on the " + CFG.branch + " branch yet.");
+    if (!res.ok) throw new Error("GitHub answered " + res.status + ".");
+    return res.json();
+  }).then(function (o) { load(unwrap(o), "Live · GitHub " + CFG.branch + " · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); });
+}
+$("bGit").addEventListener("click", function () {
+  var t = ""; try { t = localStorage.getItem(CFG.tokenKey) || ""; } catch (e) {}
+  if (t) { $("src").textContent = "Loading…"; fromGitHub(t).catch(function (e) { fail(e.message); $("src").textContent = "Load failed"; }); }
+  else { $("dlgErr").textContent = ""; $("tok").value = ""; $("dlg").showModal(); }
+});
+$("dlgCancel").addEventListener("click", function () { $("dlg").close(); });
+$("dlgForm").addEventListener("submit", function (e) {
+  var t = $("tok").value.trim(); if (!t) { e.preventDefault(); return; }
+  fromGitHub(t).then(function () { try { localStorage.setItem(CFG.tokenKey, t); } catch (x) {} }).catch(function (x) { fail(x.message); $("src").textContent = "Load failed"; });
+});
+$("bFile").addEventListener("click", function () { $("file").click(); });
+$("file").addEventListener("change", function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  f.text().then(function (txt) { load(unwrap(JSON.parse(txt)), "File · " + f.name); }).catch(function (x) { fail(x.message || "Couldn't read that file."); });
+  e.target.value = "";
+});
+
+/* demo: a small made-up portfolio, dated relative to today */
+function demo() {
+  var t = todayD(), D = function (n) { var d = new Date(t); d.setDate(d.getDate() + n); return ymd(d); }, seedN = 7;
+  var rnd = function () { seedN = (seedN * 9301 + 49297) % 233280; return seedN / 233280; };
+  var users = [["u1", "Danny Gelman"], ["u2", "Kfir Aharon"], ["u3", "Ranit Levi"], ["u4", "Eitan Cohen"], ["u5", "Inbar Peretz"], ["u6", "Dennis Roth"], ["u7", "Amy Katz"]].map(function (u) { return { id: u[0], name: u[1], isActive: true }; });
+  var clients = [["c1", "IAI"], ["c2", "Elbit Systems"], ["c3", "Mobileye"], ["c4", "Carmel Medical Devices"], ["c5", "Galilee Water Systems"], ["c0", "GALIL (internal)", 1]].map(function (c) { return { id: c[0], name: c[1], isInternal: !!c[2] }; });
+  /* id, client, name, status, owner, start, end, budget hours, share of budget already used, writers */
+  var P = [["p1", "c1", "Radar Suite — Operator Manual", "Active", "u1", -120, 25, 600, .78, ["u4", "u6"]], ["p2", "c2", "Avionics Help System", "WIP", "u1", -150, -9, 420, 1.12, ["u4", "u6", "u7"]],
+    ["p3", "c3", "SDK Documentation Refresh", "Active", "u2", -90, 70, 500, .35, ["u6", "u7"]], ["p4", "c4", "Infusion Pump — IFU & Service Manual", "Final Draft", "u3", -200, 9, 380, .9, ["u5", "u4"]],
+    ["p5", "c5", "Irrigation Controller — User Guide", "Blocked", "u3", -60, 40, 240, .4, ["u5"]], ["p6", "c3", "Developer Portal Help", "Pending Information", "u2", -30, 120, 300, .12, ["u7"]],
+    ["p7", "c1", "Legacy Manual Migration", "Done", "u1", -300, -40, 200, .97, ["u4"]], ["p8", "c0", "Internal — Administration", "Active", "u1", -400, null, 0, 0, []]];
+  var db = { users: users, clients: clients, projects: [], workOrders: [], budgets: [], assignments: [], entries: [], settings: { weeklyHours: 42 } };
+  P.forEach(function (r) {
+    db.projects.push({ id: r[0], clientId: r[1], name: r[2], status: r[3], ownerUserId: r[4], startDate: D(r[5]), endDate: r[6] == null ? null : D(r[6]), isWoTracked: r[0] !== "p8", code: "P-0" + r[0].slice(1) });
+    if (!r[7]) return;
+    var wos = [r[0] + "a", r[0] + "b"];
+    wos.forEach(function (wid, i) {
+      var bud = Math.round(r[7] * (i ? .35 : .65));
+      db.workOrders.push({ id: wid, projectId: r[0], code: "WO-" + wid.toUpperCase(), title: i ? "Phase 2 — update" : "Phase 1 — main deliverable", status: "Active", endDate: D((r[6] || 60) - i * 5) });
+      db.budgets.push({ id: "b" + wid, clientId: r[1], projectId: r[0], workOrderId: wid, basis: i ? "Hours" : (r[0] === "p4" ? "Pages" : "Money"), hours: bud, amount: i ? null : bud * 300, rate: i ? null : 300, units: r[0] === "p4" && !i ? 400 : null, produced: r[0] === "p4" && !i ? 330 : undefined, unitName: r[0] === "p4" && !i ? "pages" : "" });
+    });
+    r[9].concat([r[4]]).forEach(function (u, i) { db.assignments.push({ id: "a" + r[0] + u, userId: u, projectId: r[0], workOrderId: u === r[4] ? null : wos[i % 2], allowanceHours: u === r[4] ? null : 120 }); });
+    var target = r[7] * r[8], days = 0, per = target / 120;                     // spread the hours over the past 120 days
+    for (var k = 1; k <= 120 && r[3] !== "Blocked" || k <= 120 && k > 30; k++) {
+      var d = new Date(t); d.setDate(d.getDate() - k); if (d.getDay() === 5 || d.getDay() === 6) continue;
+      if (r[3] === "Pending Information" && k < 20) continue;
+      r[9].concat([r[4]]).forEach(function (u, i) { if (rnd() < .55) db.entries.push({ id: "e" + r[0] + k + u, type: "Work", date: ymd(d), assignee: u, projectId: r[0], workOrderId: u === r[4] ? null : wos[i % 2], clientId: r[1], yellow: u === r[4] ? 0 : Math.max(1, Math.round(per * (1 + rnd()) / (r[9].length || 1) * 1.4)), blue: u === r[4] ? 1 : 0, red: 0, status: "registered" }); });
+    }
+  });
+  return db;
+}
+$("bDemo").addEventListener("click", function () { load(demo(), "Demo data (made up)"); });
+</script>
+</body>
+</html>

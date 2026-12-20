@@ -5,6 +5,8 @@ The GALIL website and the GALIL Employee Portal.
 ```
 Website/            The public website — React + Material UI, English and Hebrew.
 Welcome/            A standalone page inviting employees to the Employee Portal.
+Dashboard/          A standalone, read-only project dashboard: clients and projects, budget and
+                    hours, deadlines and risk, team workload — from WorkDesk's data.
 Employee Portal/    The Employee Portal — WorkDesk, Taskana, the Handbook, the
                     Knowledge Base, Model Studio and HR behind one sign-in,
                     English and Hebrew.
