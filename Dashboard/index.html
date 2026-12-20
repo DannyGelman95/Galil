@@ -144,7 +144,7 @@ function fmt(n, dp) { return Number(n || 0).toLocaleString("en-US", { maximumFra
 function fmtDate(s) { var d = parseD(s); return d ? d.toLocaleDateString(L === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
 function entryHours(e) { return (+e.red || 0) + (+e.yellow || 0) + (+e.blue || 0); }
 function byId(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; }
-function userName(U, id) { var u = U[id]; return u ? (u.name || u.fullName || ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.email || id) : "—"; }
+function userName(U, id) { var u = U[id]; return u ? ((L === "he" && u.fullNameHe) || u.name || u.fullName || ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.email || id) : "—"; }
 
 /* ---------------- the numbers ---------------- */
 /* Everything the page shows is computed here from the WorkDesk records. */
