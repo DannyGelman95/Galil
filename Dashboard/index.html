@@ -73,22 +73,23 @@ dialog h2{margin:0 0 8px;font-size:16px}dialog input[type=password]{width:100%;m
 </head>
 <body>
 <header>
-  <h1><b>GALIL</b> Project dashboard</h1>
-  <span class="src" id="src">No data loaded</span>
+  <h1><b>GALIL</b> <span id="hTitle">Project dashboard</span></h1>
+  <span class="src" id="src"></span>
   <button class="btn" id="bGit" type="button">Load from GitHub</button>
   <button class="btn" id="bFile" type="button">Open backup file…</button>
   <button class="btn" id="bDemo" type="button">Demo data</button>
+  <button class="btn" id="bLang" type="button" aria-label="English / עברית">EN / עב</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
-<main id="app"><div class="empty">Choose a data source above. <b>Load from GitHub</b> reads WorkDesk live; <b>Demo data</b> shows how the page works.</div></main>
+<main id="app"></main>
 
 <dialog id="dlg">
   <form method="dialog" id="dlgForm">
-    <h2>Connect to GitHub</h2>
-    <p class="muted" style="margin:0">Paste a GitHub access token that can read the <code>workdesk-data</code> branch. It is kept in this browser only (the Employee Portal uses the same one).</p>
+    <h2 id="dT">Connect to GitHub</h2>
+    <p class="muted" style="margin:0" id="dP"></p>
     <input type="password" id="tok" placeholder="GitHub access token" autocomplete="off">
     <div class="err" id="dlgErr"></div>
-    <div class="row"><button class="btn" value="cancel" type="button" id="dlgCancel">Cancel</button><button class="btn" id="dlgOk" value="ok">Connect</button></div>
+    <div class="row"><button class="btn" value="cancel" type="button" id="dlgCancel"></button><button class="btn" id="dlgOk" value="ok"></button></div>
   </form>
 </dialog>
 
@@ -97,6 +98,38 @@ dialog h2{margin:0 0 8px;font-size:16px}dialog input[type=password]{width:100%;m
 /* ---------------- settings: the same repository and branch as Employee Portal/config.js ---------------- */
 var CFG = { owner: "DannyGelman95", repo: "Galil", branch: "workdesk-data", path: "workdesk/workdesk-data.json", tokenKey: "galil-portal-github-token" };
 var DAY = 864e5;
+/* language: the portal's own switch (same saved choice), English or Hebrew */
+var LANG_KEY = "galil-portal-lang", L = "en";
+try { L = localStorage.getItem(LANG_KEY) === "he" ? "he" : "en"; } catch (e) {}
+var HE = {
+"Project dashboard":"לוח בקרה לפרויקטים","No data loaded":"לא נטענו נתונים","Load from GitHub":"טעינה מ-GitHub","Open backup file…":"פתיחת קובץ גיבוי…","Demo data":"נתוני הדגמה",
+"Demo data (made up)":"נתוני הדגמה (מומצאים)","Loading…":"טוען…","Load failed":"הטעינה נכשלה",
+"Choose a data source above. <b>Load from GitHub</b> reads WorkDesk live; <b>Demo data</b> shows how the page works.":"בחרו מקור נתונים למעלה. <b>טעינה מ-GitHub</b> קוראת את WorkDesk בזמן אמת; <b>נתוני הדגמה</b> מראים איך הדף עובד.",
+"Connect to GitHub":"התחברות ל-GitHub","Paste a GitHub access token that can read the <code>workdesk-data</code> branch. It is kept in this browser only (the Employee Portal uses the same one).":"הדביקו אסימון גישה של GitHub שיכול לקרוא את הענף <code>workdesk-data</code>. הוא נשמר בדפדפן זה בלבד (פורטל העובדים משתמש באותו אסימון).",
+"GitHub access token":"אסימון גישה של GitHub","Cancel":"ביטול","Connect":"התחברות",
+"Open projects":"פרויקטים פתוחים","Clients":"לקוחות","Hours this month":"שעות החודש","Budget used (open projects)":"ניצול תקציב (פרויקטים פתוחים)","Projects in trouble":"פרויקטים בבעיה","Projects to watch":"פרויקטים למעקב",
+"Search project, client, owner…":"חיפוש פרויקט, לקוח, בעלים…","All clients":"כל הלקוחות","All statuses":"כל הסטטוסים","Show Done":"הצגת פרויקטים שהושלמו","Include internal":"כולל פנימיים",
+"Clients & projects":"לקוחות ופרויקטים","Budget & hours":"תקציב ושעות","Deadlines & risk":"מועדים וסיכונים","Team workload":"עומס הצוות",
+"No projects match the filters.":"אין פרויקטים התואמים את הסינון.","Project":"פרויקט","Status":"סטטוס","Owner":"בעלים","Ends":"מסתיים","Budget used":"ניצול תקציב","Hours":"שעות","Health":"מצב",
+"{0} open · {1} total · {2} h recorded":"פתוחים: {0} · בסך הכול: {1} · שעות שדווחו: {2}","(no client)":"(ללא לקוח)","On track":"במסלול",
+"Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.":"שעות הן רישומי עבודה שלא נדחו ואינם טיוטה. ניצול תקציב = שעות שדווחו ÷ שעות בתקציב.",
+"Work order":"הזמנת עבודה","Basis":"בסיס","Left":"נותר","Delivered":"נמסר","No budget":"אין תקציב","no budget":"אין תקציב","No work orders with a budget or recorded hours.":"אין הזמנות עבודה עם תקציב או שעות מדווחות.",
+"Hours per month on these projects":"שעות לחודש בפרויקטים אלה","Hours per month":"שעות לחודש",
+"Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.":"ערך שלילי ב״נותר״ פירושו שהזמנת העבודה ניצלה יותר שעות מהתקציב. תקציב כספי מוצג ב-₪; פס הניצול עדיין משווה שעות.",
+"Needs attention ({0})":"דורש טיפול ({0})","Nothing flagged. Every open project is on track.":"אין התראות. כל הפרויקטים הפתוחים במסלול.","Next end dates":"מועדי סיום קרובים","No open project has an end date.":"לאף פרויקט פתוח אין מועד סיום.",
+"{0} d late":"באיחור של {0} ימים","today":"היום","in {0} d":"בעוד {0} ימים",
+"Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days.":"התראות: חריגה ממועד הסיום; סיום בתוך 14 ימים; חסום או ממתין למידע; מעל 85% / 100% מהשעות בתקציב; ללא דיווח שעות 14 ימים.",
+"Person":"עובד","Projects":"פרויקטים","Last 30 days":"30 הימים האחרונים","This month":"החודש","Allowance used":"מכסה שנוצלה","No assignments or time on these projects.":"אין שיבוצים או שעות בפרויקטים אלה.",
+"“Last 30 days” compares the hours with a full load of {0} h a week. Allowance used = hours on the work orders a person is assigned to, against the allowance hours granted.":"״30 הימים האחרונים״ משווה את השעות למשרה מלאה של {0} שעות בשבוע. מכסה שנוצלה = שעות בהזמנות העבודה שהעובד משובץ אליהן, מול שעות המכסה שהוקצו.",
+"Overdue by {0} d":"באיחור של {0} ימים","Due in {0} d":"מסתיים בעוד {0} ימים","Blocked":"חסום","Waiting for information":"ממתין למידע","Over budget ({0}%)":"חריגה מהתקציב ({0}%)","Budget {0}% used":"{0}% מהתקציב נוצלו",
+"No time recorded for {0} d":"ללא דיווח שעות {0} ימים","No time recorded yet":"טרם דווחו שעות",
+"Active":"פעיל","WIP":"בעבודה","Draft A":"טיוטה א׳","Draft B":"טיוטה ב׳","Final Draft":"טיוטה סופית","Pending Information":"ממתין למידע","Pending Review":"ממתין לסקירה","On hold":"בהמתנה","Done":"הושלם",
+"Budget":"תקציב","Hours":"שעות","Money":"כסף","Pages":"עמודים","Words":"מילים",
+"Live · GitHub {0} · {1}":"חי · GitHub {0} · {1}","File · {0}":"קובץ · {0}",
+"That isn't WorkDesk data.":"אלה אינם נתוני WorkDesk.","Couldn't read that file.":"לא ניתן לקרוא את הקובץ.",
+"GitHub refused the token. Check that it can read {0}.":"GitHub דחה את האסימון. ודאו שהוא יכול לקרוא את {0}.","No WorkDesk data found on the {0} branch yet.":"עדיין אין נתוני WorkDesk בענף {0}.","GitHub answered {0}.":"GitHub החזיר {0}."
+};
+function t(s) { var r = (L === "he" && HE[s]) || s, a = arguments; for (var i = 1; i < a.length; i++) r = r.replace("{" + (i - 1) + "}", a[i]); return r; }
 var STATE = { db: null, source: "", tab: "overview", flt: { client: "", status: "", q: "", internal: false, done: false } };
 
 /* ---------------- small helpers ---------------- */
@@ -106,8 +139,9 @@ function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slic
 function parseD(s) { if (!s) return null; var p = String(s).slice(0, 10).split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]); return isNaN(d) ? null : d; }
 function todayD() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
 function daysBetween(a, b) { return Math.round((b - a) / DAY); }
+function ltr(x) { return "<bdi dir=\"ltr\">" + x + "</bdi>"; }   /* numbers with units keep their order in right-to-left text */
 function fmt(n, dp) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: dp == null ? 0 : dp }); }
-function fmtDate(s) { var d = parseD(s); return d ? d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
+function fmtDate(s) { var d = parseD(s); return d ? d.toLocaleDateString(L === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
 function entryHours(e) { return (+e.red || 0) + (+e.yellow || 0) + (+e.blue || 0); }
 function byId(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; }
 function userName(U, id) { var u = U[id]; return u ? (u.name || u.fullName || ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.email || id) : "—"; }
@@ -160,14 +194,14 @@ function compute(db) {
     r.open = p.status !== "Done" && p.status !== "On hold";
     r.daysLeft = end ? daysBetween(today, end) : null;
     r.idle = r.last ? daysBetween(r.last, today) : null;
-    if (r.open && r.daysLeft != null && r.daysLeft < 0) flags.push({ k: "bad", t: "Overdue by " + (-r.daysLeft) + " d", s: 3 });
-    else if (r.open && r.daysLeft != null && r.daysLeft <= 14) flags.push({ k: "warn", t: "Due in " + r.daysLeft + " d", s: 2 });
-    if (p.status === "Blocked") flags.push({ k: "bad", t: "Blocked", s: 3 });
-    if (p.status === "Pending Information") flags.push({ k: "warn", t: "Waiting for information", s: 2 });
-    if (r.burn != null && r.burn > 1) flags.push({ k: "bad", t: "Over budget (" + Math.round(r.burn * 100) + "%)", s: 3 });
-    else if (r.burn != null && r.burn >= .85 && r.open) flags.push({ k: "warn", t: "Budget " + Math.round(r.burn * 100) + "% used", s: 2 });
-    if (r.open && p.status !== "Blocked" && r.idle != null && r.idle > 14 && !(p.isWoTracked === false)) flags.push({ k: "warn", t: "No time recorded for " + r.idle + " d", s: 1 });
-    if (r.open && r.last == null && p.startDate && parseD(p.startDate) < today && p.isWoTracked !== false) flags.push({ k: "warn", t: "No time recorded yet", s: 1 });
+    if (r.open && r.daysLeft != null && r.daysLeft < 0) flags.push({ k: "bad", t: t("Overdue by {0} d", -r.daysLeft), s: 3 });
+    else if (r.open && r.daysLeft != null && r.daysLeft <= 14) flags.push({ k: "warn", t: t("Due in {0} d", r.daysLeft), s: 2 });
+    if (p.status === "Blocked") flags.push({ k: "bad", t: t("Blocked"), s: 3 });
+    if (p.status === "Pending Information") flags.push({ k: "warn", t: t("Waiting for information"), s: 2 });
+    if (r.burn != null && r.burn > 1) flags.push({ k: "bad", t: t("Over budget ({0}%)", Math.round(r.burn * 100)), s: 3 });
+    else if (r.burn != null && r.burn >= .85 && r.open) flags.push({ k: "warn", t: t("Budget {0}% used", Math.round(r.burn * 100)), s: 2 });
+    if (r.open && p.status !== "Blocked" && r.idle != null && r.idle > 14 && !(p.isWoTracked === false)) flags.push({ k: "warn", t: t("No time recorded for {0} d", r.idle), s: 1 });
+    if (r.open && r.last == null && p.startDate && parseD(p.startDate) < today && p.isWoTracked !== false) flags.push({ k: "warn", t: t("No time recorded yet"), s: 1 });
     r.flags = flags.sort(function (a, b) { return b.s - a.s; });
     r.health = flags.some(function (f) { return f.k === "bad"; }) ? "bad" : flags.some(function (f) { return f.k === "warn"; }) ? "warn" : "ok";
     r.internal = !!(r.client && r.client.isInternal);
@@ -179,11 +213,11 @@ function hoursBy(db, user, wo) { var t = 0; (db.entries || []).forEach(function 
 
 /* ---------------- rendering ---------------- */
 function chip(k, t) { return "<span class=\"chip " + k + "\">" + esc(t) + "</span>"; }
-function statusChip(s) { var k = { "Active": "ok", "WIP": "info", "Final Draft": "info", "Blocked": "bad", "Pending Information": "warn", "Pending Review": "warn", "Done": "", "On hold": "" }[s]; return chip(k == null ? "" : k, s || "—"); }
+function statusChip(s) { var k = { "Active": "ok", "WIP": "info", "Final Draft": "info", "Blocked": "bad", "Pending Information": "warn", "Pending Review": "warn", "Done": "", "On hold": "" }[s]; return chip(k == null ? "" : k, s ? t(s) : "—"); }
 function meter(r, label) {
-  if (r == null) return "<div class=\"cell\"><div class=\"meter none\"><i style=\"width:0\"></i></div><span class=\"muted\">no budget</span></div>";
+  if (r == null) return "<div class=\"cell\"><div class=\"meter none\"><i style=\"width:0\"></i></div><span class=\"muted\">" + t("no budget") + "</span></div>";
   var k = r > 1 ? "bad" : r >= .85 ? "warn" : "";
-  return "<div class=\"cell\"><div class=\"meter " + k + "\"><i style=\"width:" + Math.min(100, Math.round(r * 100)) + "%\"></i></div><span>" + (label || Math.round(r * 100) + "%") + "</span></div>";
+  return "<div class=\"cell\"><div class=\"meter " + k + "\"><i style=\"width:" + Math.min(100, Math.round(r * 100)) + "%\"></i></div><span>" + ltr(label || Math.round(r * 100) + "%") + "</span></div>";
 }
 function visible(M) {
   var f = STATE.flt, q = f.q.trim().toLowerCase();
@@ -209,17 +243,17 @@ function render() {
   var statuses = {}; M.projects.forEach(function (r) { if (r.p.status) statuses[r.p.status] = 1; });
 
   var h = "<div class=\"kpis\">" +
-    kpi(open.length, "Open projects", "") + kpi(Object.keys(clientsWith).length, "Clients", "") +
-    kpi(fmt(monthH) + " h", "Hours this month", "") + kpi(bh ? Math.round(hh / bh * 100) + "%" : "—", "Budget used (open projects)", bh && hh / bh > 1 ? "bad" : hh / bh >= .85 ? "warn" : "") +
-    kpi(bad, "Projects in trouble", bad ? "bad" : "") + kpi(warn, "Projects to watch", warn ? "warn" : "") + "</div>";
+    kpi(open.length, t("Open projects"), "") + kpi(Object.keys(clientsWith).length, t("Clients"), "") +
+    kpi(fmt(monthH) + " h", t("Hours this month"), "") + kpi(bh ? Math.round(hh / bh * 100) + "%" : "—", t("Budget used (open projects)"), bh && hh / bh > 1 ? "bad" : hh / bh >= .85 ? "warn" : "") +
+    kpi(bad, t("Projects in trouble"), bad ? "bad" : "") + kpi(warn, t("Projects to watch"), warn ? "warn" : "") + "</div>";
 
-  h += "<div class=\"bar\"><input type=\"search\" id=\"fq\" placeholder=\"Search project, client, owner…\" value=\"" + esc(f.q) + "\">" +
-    "<select id=\"fc\"><option value=\"\">All clients</option>" + (STATE.db.clients || []).filter(function (c) { return f.internal || !c.isInternal; }).sort(byName).map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>" +
-    "<select id=\"fs\"><option value=\"\">All statuses</option>" + Object.keys(statuses).map(function (s) { return "<option" + (f.status === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</select>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> Show Done</label>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> Include internal</label></div>";
+  h += "<div class=\"bar\"><input type=\"search\" id=\"fq\" placeholder=\"" + esc(t("Search project, client, owner…")) + "\" value=\"" + esc(f.q) + "\">" +
+    "<select id=\"fc\"><option value=\"\">" + t("All clients") + "</option>" + (STATE.db.clients || []).filter(function (c) { return f.internal || !c.isInternal; }).sort(byName).map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>" +
+    "<select id=\"fs\"><option value=\"\">" + t("All statuses") + "</option>" + Object.keys(statuses).map(function (s) { return "<option value=\"" + esc(s) + "\"" + (f.status === s ? " selected" : "") + ">" + esc(t(s)) + "</option>"; }).join("") + "</select>" +
+    "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> " + t("Show Done") + "</label>" +
+    "<label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> " + t("Include internal") + "</label></div>";
 
-  var tabs = [["overview", "Clients & projects"], ["budget", "Budget & hours"], ["risk", "Deadlines & risk"], ["team", "Team workload"]];
+  var tabs = [["overview", t("Clients & projects")], ["budget", t("Budget & hours")], ["risk", t("Deadlines & risk")], ["team", t("Team workload")]];
   h += "<div class=\"tabs\" role=\"tablist\">" + tabs.map(function (t) { return "<button role=\"tab\" data-tab=\"" + t[0] + "\" aria-selected=\"" + (STATE.tab === t[0]) + "\">" + t[1] + "</button>"; }).join("") + "</div>";
   h += ({ overview: tabOverview, budget: tabBudget, risk: tabRisk, team: tabTeam }[STATE.tab])(M, rows);
   app.innerHTML = h;
@@ -232,37 +266,37 @@ function render() {
   Array.prototype.forEach.call(app.querySelectorAll("[data-tab]"), function (b) { b.addEventListener("click", function () { STATE.tab = b.getAttribute("data-tab"); render(); }); });
 }
 function byName(a, b) { return String(a.name).localeCompare(String(b.name)); }
-function kpi(n, l, k) { return "<div class=\"kpi " + k + "\"><div class=\"n\">" + esc(n) + "</div><div class=\"l\">" + esc(l) + "</div></div>"; }
+function kpi(n, l, k) { return "<div class=\"kpi " + k + "\"><div class=\"n\">" + ltr(esc(n)) + "</div><div class=\"l\">" + esc(l) + "</div></div>"; }
 
 function tabOverview(M, rows) {
-  if (!rows.length) return "<div class=\"panel empty\">No projects match the filters.</div>";
+  if (!rows.length) return "<div class=\"panel empty\">" + t("No projects match the filters.") + "</div>";
   var groups = {}; rows.forEach(function (r) { (groups[r.p.clientId] = groups[r.p.clientId] || []).push(r); });
   var ids = Object.keys(groups).sort(function (a, b) { return String((M.clients[a] || {}).name).localeCompare(String((M.clients[b] || {}).name)); });
-  var h = "<div class=\"panel\"><table><thead><tr><th>Project</th><th>Status</th><th>Owner</th><th>Ends</th><th>Budget used</th><th class=\"num\">Hours</th><th>Health</th></tr></thead><tbody>";
+  var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Project") + "</th><th>" + t("Status") + "</th><th>" + t("Owner") + "</th><th>" + t("Ends") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th>" + t("Health") + "</th></tr></thead><tbody>";
   ids.forEach(function (cid) {
     var c = M.clients[cid], list = groups[cid].sort(function (a, b) { return String(a.p.name).localeCompare(String(b.p.name)); });
     var tot = list.reduce(function (s, r) { return s + r.hours; }, 0), o = list.filter(function (r) { return r.open; }).length;
-    h += "<tr class=\"client\"><td colspan=\"7\">" + esc(c ? c.name : "(no client)") + "<small>" + o + " open · " + list.length + " total · " + fmt(tot) + " h recorded</small></td></tr>";
+    h += "<tr class=\"client\"><td colspan=\"7\">" + esc(c ? c.name : t("(no client)")) + "<small>" + t("{0} open · {1} total · {2} h recorded", o, list.length, fmt(tot)) + "</small></td></tr>";
     list.forEach(function (r) {
-      h += "<tr><td>" + esc(r.p.name) + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td>" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num\">" + fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "") + "</td><td>" + (r.flags.length ? r.flags.slice(0, 2).map(function (x) { return chip(x.k, x.t); }).join(" ") : chip("ok", "On track")) + "</td></tr>";
+      h += "<tr><td>" + esc(r.p.name) + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td>" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + (r.flags.length ? r.flags.slice(0, 2).map(function (x) { return chip(x.k, x.t); }).join(" ") : chip("ok", t("On track"))) + "</td></tr>";
     });
   });
-  return h + "</tbody></table></div><div class=\"note\">Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.</div>";
+  return h + "</tbody></table></div><div class=\"note\">" + t("Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.") + "</div>";
 }
 
 function tabBudget(M, rows) {
   var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
   var wos = M.wos.filter(function (w) { return w.project && ids[w.project.p.id] && (w.budgetHours || w.hours); }).sort(function (a, b) { return burnOf(b) - burnOf(a); });
-  var h = "<div class=\"panel\"><table><thead><tr><th>Work order</th><th>Project</th><th>Basis</th><th>Budget used</th><th class=\"num\">Hours</th><th class=\"num\">Budget</th><th class=\"num\">Left</th><th>Delivered</th></tr></thead><tbody>";
+  var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Work order") + "</th><th>" + t("Project") + "</th><th>" + t("Basis") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th class=\"num\">" + t("Budget") + "</th><th class=\"num\">" + t("Left") + "</th><th>" + t("Delivered") + "</th></tr></thead><tbody>";
   wos.forEach(function (w) {
     var burn = w.budgetHours ? w.hours / w.budgetHours : null;
     var money = w.basis === "Money" && w.budgetMoney ? "₪" + fmt(w.budgetMoney) : w.budgetHours ? fmt(w.budgetHours) + " h" : "—";
-    h += "<tr><td>" + esc(w.w.code || w.w.id) + "<div class=\"muted\">" + esc(w.w.title || "") + "</div></td><td>" + esc(w.project.p.name) + "<div class=\"muted\">" + esc(w.project.client ? w.project.client.name : "") + "</div></td><td>" + esc(w.basis || "—") + "</td><td>" + meter(burn) + "</td><td class=\"num\">" + fmt(w.hours) + "</td><td class=\"num\">" + money + "</td><td class=\"num\">" + (w.budgetHours ? fmt(w.budgetHours - w.hours) + " h" : "—") + "</td><td>" + (w.units ? meter(w.produced / w.units, fmt(w.produced) + "/" + fmt(w.units) + " " + esc(w.unitName)) : "<span class=\"muted\">—</span>") + "</td></tr>";
+    h += "<tr><td>" + esc(w.w.code || w.w.id) + "<div class=\"muted\">" + esc(w.w.title || "") + "</div></td><td>" + esc(w.project.p.name) + "<div class=\"muted\">" + esc(w.project.client ? w.project.client.name : "") + "</div></td><td>" + esc(w.basis ? t(w.basis) : "—") + "</td><td>" + meter(burn) + "</td><td class=\"num\">" + ltr(fmt(w.hours)) + "</td><td class=\"num\">" + ltr(money) + "</td><td class=\"num\">" + (w.budgetHours ? ltr(fmt(w.budgetHours - w.hours) + " h") : "—") + "</td><td>" + (w.units ? meter(w.produced / w.units, fmt(w.produced) + "/" + fmt(w.units) + " " + esc(w.unitName)) : "<span class=\"muted\">—</span>") + "</td></tr>";
   });
-  if (!wos.length) h += "<tr><td colspan=\"8\" class=\"empty\">No work orders with a budget or recorded hours.</td></tr>";
+  if (!wos.length) h += "<tr><td colspan=\"8\" class=\"empty\">" + t("No work orders with a budget or recorded hours.") + "</td></tr>";
   var months = monthlyHours(STATE.db, ids);
-  return h + "</tbody></table></div>" + "<div class=\"card\" style=\"margin-top:14px\"><h3>Hours per month on these projects</h3>" + barChart(months) + "</div>" +
-    "<div class=\"note\">Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.</div>";
+  return h + "</tbody></table></div>" + "<div class=\"card\" style=\"margin-top:14px\"><h3>" + t("Hours per month on these projects") + "</h3>" + barChart(months) + "</div>" +
+    "<div class=\"note\">" + t("Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.") + "</div>";
 }
 function burnOf(w) { return w.budgetHours ? w.hours / w.budgetHours : -1; }
 function monthlyHours(db, ids) {
@@ -273,7 +307,7 @@ function monthlyHours(db, ids) {
 }
 function barChart(data) {
   var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1])), W = 560, H = 130, bw = W / data.length;
-  var s = "<svg viewBox=\"0 0 " + W + " " + (H + 44) + "\" style=\"width:100%;max-width:560px\" role=\"img\" aria-label=\"Hours per month\">";
+  var s = "<svg viewBox=\"0 0 " + W + " " + (H + 44) + "\" style=\"width:100%;max-width:560px\" role=\"img\" aria-label=\"" + t("Hours per month") + "\" direction=\"ltr\">";
   data.forEach(function (d, i) {
     var bh = Math.round(d.v / max * H), x = i * bw + bw * .18;
     s += "<rect x=\"" + x + "\" y=\"" + (H - bh + 18) + "\" width=\"" + (bw * .64) + "\" height=\"" + bh + "\" rx=\"4\" fill=\"var(--orange)\"/><text x=\"" + (x + bw * .32) + "\" y=\"" + (H - bh + 13) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--ink)\">" + fmt(d.v) + "</text><text x=\"" + (x + bw * .32) + "\" y=\"" + (H + 36) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">" + d.k.slice(2).replace("-", "/") + "</text>";
@@ -286,13 +320,13 @@ function tabRisk(M, rows) {
   rows.forEach(function (r) { if (r.open) r.flags.forEach(function (f) { items.push({ r: r, f: f }); }); });
   items.sort(function (a, b) { return b.f.s - a.f.s || (a.r.daysLeft == null ? 9e3 : a.r.daysLeft) - (b.r.daysLeft == null ? 9e3 : b.r.daysLeft); });
   var up = rows.filter(function (r) { return r.open && r.end; }).sort(function (a, b) { return a.end - b.end; }).slice(0, 12);
-  var h = "<div class=\"grid2\"><div class=\"card\"><h3>Needs attention (" + items.length + ")</h3>";
-  if (!items.length) h += "<div class=\"empty\">Nothing flagged. Every open project is on track.</div>";
+  var h = "<div class=\"grid2\"><div class=\"card\"><h3>" + t("Needs attention ({0})", items.length) + "</h3>";
+  if (!items.length) h += "<div class=\"empty\">" + t("Nothing flagged. Every open project is on track.") + "</div>";
   items.slice(0, 40).forEach(function (i) { h += "<div class=\"risk\">" + chip(i.f.k, i.f.t) + "<div class=\"t\">" + esc(i.r.p.name) + "<small>" + esc(i.r.client ? i.r.client.name : "") + " · " + esc(userName(M.users, i.r.p.ownerUserId)) + "</small></div></div>"; });
-  h += "</div><div class=\"card\"><h3>Next end dates</h3>";
-  if (!up.length) h += "<div class=\"empty\">No open project has an end date.</div>";
-  up.forEach(function (r) { var k = r.daysLeft < 0 ? "bad" : r.daysLeft <= 14 ? "warn" : ""; h += "<div class=\"risk\">" + chip(k, r.daysLeft < 0 ? (-r.daysLeft) + " d late" : r.daysLeft === 0 ? "today" : "in " + r.daysLeft + " d") + "<div class=\"t\">" + esc(r.p.name) + "<small>" + fmtDate(r.p.endDate) + " · " + esc(r.client ? r.client.name : "") + "</small></div></div>"; });
-  return h + "</div></div><div class=\"note\">Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days.</div>";
+  h += "</div><div class=\"card\"><h3>" + t("Next end dates") + "</h3>";
+  if (!up.length) h += "<div class=\"empty\">" + t("No open project has an end date.") + "</div>";
+  up.forEach(function (r) { var k = r.daysLeft < 0 ? "bad" : r.daysLeft <= 14 ? "warn" : ""; h += "<div class=\"risk\">" + chip(k, r.daysLeft < 0 ? t("{0} d late", -r.daysLeft) : r.daysLeft === 0 ? t("today") : t("in {0} d", r.daysLeft)) + "<div class=\"t\">" + esc(r.p.name) + "<small>" + fmtDate(r.p.endDate) + " · " + esc(r.client ? r.client.name : "") + "</small></div></div>"; });
+  return h + "</div></div><div class=\"note\">" + t("Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days.") + "</div>";
 }
 
 function tabTeam(M, rows) {
@@ -301,22 +335,22 @@ function tabTeam(M, rows) {
     .sort(function (a, b) { return b.hours30 - a.hours30; });
   var weekly = +(STATE.db.settings && STATE.db.settings.weeklyHours) || 42;
   var cap = weekly * 30 / 7;
-  var h = "<div class=\"panel\"><table><thead><tr><th>Person</th><th class=\"num\">Projects</th><th>Last 30 days</th><th class=\"num\">This month</th><th>Allowance used</th></tr></thead><tbody>";
+  var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Person") + "</th><th class=\"num\">" + t("Projects") + "</th><th>" + t("Last 30 days") + "</th><th class=\"num\">" + t("This month") + "</th><th>" + t("Allowance used") + "</th></tr></thead><tbody>";
   list.forEach(function (p) {
     var n = Object.keys(p.projects).filter(function (id) { return ids[id]; }).length, u = M.users[p.id];
     if (u && u.isActive === false) return;
-    h += "<tr><td>" + esc(userName(M.users, p.id)) + "</td><td class=\"num\">" + n + "</td><td>" + meter(p.hours30 / cap, fmt(p.hours30) + " h") + "</td><td class=\"num\">" + fmt(p.hoursMonth) + " h</td><td>" + (p.allowance ? meter(p.onAllowance / p.allowance, fmt(p.onAllowance) + "/" + fmt(p.allowance)) : "<span class=\"muted\">—</span>") + "</td></tr>";
+    h += "<tr><td>" + esc(userName(M.users, p.id)) + "</td><td class=\"num\">" + ltr(n) + "</td><td>" + meter(p.hours30 / cap, fmt(p.hours30) + " h") + "</td><td class=\"num\">" + ltr(fmt(p.hoursMonth) + " h") + "</td><td>" + (p.allowance ? meter(p.onAllowance / p.allowance, fmt(p.onAllowance) + "/" + fmt(p.allowance)) : "<span class=\"muted\">—</span>") + "</td></tr>";
   });
-  if (!list.length) h += "<tr><td colspan=\"5\" class=\"empty\">No assignments or time on these projects.</td></tr>";
-  return h + "</tbody></table></div><div class=\"note\">“Last 30 days” compares the hours with a full load of " + weekly + " h a week. Allowance used = hours on the work orders a person is assigned to, against the allowance hours granted.</div>";
+  if (!list.length) h += "<tr><td colspan=\"5\" class=\"empty\">" + t("No assignments or time on these projects.") + "</td></tr>";
+  return h + "</tbody></table></div><div class=\"note\">" + t("“Last 30 days” compares the hours with a full load of {0} h a week. Allowance used = hours on the work orders a person is assigned to, against the allowance hours granted.", weekly) + "</div>";
 }
 
 /* ---------------- data sources ---------------- */
 function load(db, label) {
-  if (!db || !Array.isArray(db.projects)) throw new Error("That isn't WorkDesk data.");
+  if (!db || !Array.isArray(db.projects)) throw new Error(t("That isn't WorkDesk data."));
   ["clients", "projects", "workOrders", "budgets", "assignments", "entries", "users"].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
-  STATE.db = db; STATE.source = label; STATE.flt = { client: "", status: "", q: "", internal: false, done: false };
-  $("src").textContent = label; render();
+  STATE.db = db; STATE.srcFn = label; STATE.flt = { client: "", status: "", q: "", internal: false, done: false };
+  $("src").textContent = label(); render();
 }
 function fail(m) { $("app").innerHTML = "<div class=\"empty\" style=\"color:var(--bad)\">" + esc(m) + "</div>"; }
 function unwrap(o) { return o && o.app === "galil-workdesk" && o.data ? o.data : o; }
@@ -324,26 +358,26 @@ function unwrap(o) { return o && o.app === "galil-workdesk" && o.data ? o.data :
 function fromGitHub(token) {
   var url = "https://api.github.com/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(CFG.branch);
   return fetch(url, { headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw+json" } }).then(function (res) {
-    if (res.status === 401 || res.status === 403) throw new Error("GitHub refused the token. Check that it can read " + CFG.owner + "/" + CFG.repo + ".");
-    if (res.status === 404) throw new Error("No WorkDesk data found on the " + CFG.branch + " branch yet.");
-    if (!res.ok) throw new Error("GitHub answered " + res.status + ".");
+    if (res.status === 401 || res.status === 403) throw new Error(t("GitHub refused the token. Check that it can read {0}.", CFG.owner + "/" + CFG.repo));
+    if (res.status === 404) throw new Error(t("No WorkDesk data found on the {0} branch yet.", CFG.branch));
+    if (!res.ok) throw new Error(t("GitHub answered {0}.", res.status));
     return res.json();
-  }).then(function (o) { load(unwrap(o), "Live · GitHub " + CFG.branch + " · " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); });
+  }).then(function (o) { var at = new Date(); load(unwrap(o), function () { return t("Live · GitHub {0} · {1}", CFG.branch, at.toLocaleTimeString(L === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })); }); });
 }
 $("bGit").addEventListener("click", function () {
   var t = ""; try { t = localStorage.getItem(CFG.tokenKey) || ""; } catch (e) {}
-  if (t) { $("src").textContent = "Loading…"; fromGitHub(t).catch(function (e) { fail(e.message); $("src").textContent = "Load failed"; }); }
+  if (t) { $("src").textContent = t("Loading…"); fromGitHub(t).catch(function (e) { fail(e.message); $("src").textContent = t("Load failed"); }); }
   else { $("dlgErr").textContent = ""; $("tok").value = ""; $("dlg").showModal(); }
 });
 $("dlgCancel").addEventListener("click", function () { $("dlg").close(); });
 $("dlgForm").addEventListener("submit", function (e) {
   var t = $("tok").value.trim(); if (!t) { e.preventDefault(); return; }
-  fromGitHub(t).then(function () { try { localStorage.setItem(CFG.tokenKey, t); } catch (x) {} }).catch(function (x) { fail(x.message); $("src").textContent = "Load failed"; });
+  fromGitHub(t).then(function () { try { localStorage.setItem(CFG.tokenKey, t); } catch (x) {} }).catch(function (x) { fail(x.message); $("src").textContent = t("Load failed"); });
 });
 $("bFile").addEventListener("click", function () { $("file").click(); });
 $("file").addEventListener("change", function (e) {
   var f = e.target.files[0]; if (!f) return;
-  f.text().then(function (txt) { load(unwrap(JSON.parse(txt)), "File · " + f.name); }).catch(function (x) { fail(x.message || "Couldn't read that file."); });
+  f.text().then(function (txt) { load(unwrap(JSON.parse(txt)), function () { return t("File · {0}", f.name); }); }).catch(function (x) { fail(x.message || t("Couldn't read that file.")); });
   e.target.value = "";
 });
 
@@ -378,7 +412,19 @@ function demo() {
   });
   return db;
 }
-$("bDemo").addEventListener("click", function () { load(demo(), "Demo data (made up)"); });
+function chrome() {
+  document.documentElement.lang = L; document.documentElement.dir = L === "he" ? "rtl" : "ltr"; document.title = "GALIL — " + t("Project dashboard");
+  $("hTitle").textContent = t("Project dashboard"); $("bGit").textContent = t("Load from GitHub"); $("bFile").textContent = t("Open backup file…"); $("bDemo").textContent = t("Demo data");
+  $("dT").textContent = t("Connect to GitHub"); $("dP").innerHTML = t("Paste a GitHub access token that can read the <code>workdesk-data</code> branch. It is kept in this browser only (the Employee Portal uses the same one).");
+  $("tok").placeholder = t("GitHub access token"); $("dlgCancel").textContent = t("Cancel"); $("dlgOk").textContent = t("Connect");
+  if (STATE.db) { render(); } else { $("src").textContent = t("No data loaded"); $("app").innerHTML = "<div class=\"empty\">" + t("Choose a data source above. <b>Load from GitHub</b> reads WorkDesk live; <b>Demo data</b> shows how the page works.") + "</div>"; }
+}
+$("bLang").addEventListener("click", function () {
+  L = L === "he" ? "en" : "he"; try { localStorage.setItem(LANG_KEY, L); } catch (e) {}
+  chrome(); if (STATE.db) $("src").textContent = STATE.srcFn();
+});
+$("bDemo").addEventListener("click", function () { load(demo(), function () { return t("Demo data (made up)"); }); });
+chrome();
 </script>
 </body>
 </html>
