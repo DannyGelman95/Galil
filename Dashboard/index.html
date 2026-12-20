@@ -3,136 +3,276 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GALIL — Project dashboard</title>
+<title>GALIL — Projects</title>
 <!--
-  GALIL project dashboard — a standalone, read-only page.
-  It never writes anything. It reads WorkDesk's data (clients, projects, work
-  orders, budgets, assignments, time entries) from one of three places:
-    1. GitHub   the workdesk-data branch, with the same access token the Employee
-                Portal keeps in this browser (same web address, so it is shared)
-    2. A file   a WorkDesk backup (Management → Data → Export), opened from disk
-    3. Demo     made-up data, to see how the page works
+  GALIL Projects — a standalone page in the style of Taskana: a side navigation,
+  a dashboard, a page for every client and project, tasks and notes.
+
+  WorkDesk's data (clients, projects, work orders, budgets, assignments, time
+  entries) is only ever READ — from GitHub (the workdesk-data branch, with the
+  token the Employee Portal keeps in this browser), from a WorkDesk backup file,
+  or from demo data.
+
+  What people add here — clients, projects, tasks and notes — is the WORKSPACE.
+  It lives in this browser (localStorage) and can be exported to / imported from
+  a file. It never changes WorkDesk. Linking it into WorkDesk and Taskana is a
+  later step.
+
   No libraries, no build step.
 -->
 <style>
-:root{--bg:#F7F9FD;--card:#fff;--ink:#1C2D4A;--muted:#575E6B;--line:#D0D8E7;--wash:#E8EDF6;--navy:#1F3A66;--orange:#F08A24;--orange-ink:#B5600E;
-  --ok:#2E8B63;--warn:#C9820A;--bad:#C2362F;--info:#2563EB;--ok-bg:#E3F4EC;--warn-bg:#FCF1DA;--bad-bg:#FBE6E4;--info-bg:#E4ECFD}
-@media(prefers-color-scheme:dark){:root{--bg:#0D1119;--card:#151B25;--ink:#E7ECF5;--muted:#9AA6BA;--line:#283144;--wash:#1C2433;--navy:#8FB0E8;--orange:#F5A04A;--orange-ink:#F5A04A;
-  --ok:#4FC391;--warn:#E8B04A;--bad:#F0807A;--info:#7AA2F7;--ok-bg:#12302A;--warn-bg:#33290F;--bad-bg:#3A1A1A;--info-bg:#16264A}}
+:root{
+  --font:"Noto Sans","Noto Sans Hebrew","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --mono:"Noto Sans Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --bg:#F9FAFC;--panel:#fff;--panel2:#F0F3F7;--ink:#1C2D4A;--muted:#5F656E;--line:#D5DBE6;
+  --brand:#1F3A66;--leaf:#F08A24;--deep:#B5600E;
+  --side-bg:#ECEFF5;--side-tx:#1F3A66;--side-dim:#555B66;--side-hover:#DAE1EC;--side-on:#fff;--side-line:#D0D7E4;
+  --ok:#1F7A35;--okbg:#E6F4E8;--warn:#7A5407;--warnbg:#FEF6E7;--bad:#C0392B;--badbg:#FBEBE9;--info:#1E548F;--infobg:#E8F1FC;--grey:#858B95;--greybg:#EBEDF1;
+  --meter-ok:#2E9E5B;--meter-warn:#EDA100;--meter-bad:#C0392B;
+  --shadow:0 1px 2px rgba(31,58,102,.05),0 6px 18px rgba(31,58,102,.06)}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0D1118;--panel:#151A22;--panel2:#1A2029;--ink:#E0E6EF;--muted:#969EAD;--line:#29303B;--brand:#8FB0E8;--deep:#F5A04A;
+  --side-bg:#11151D;--side-tx:#E0E6EF;--side-dim:#969EAD;--side-hover:#1B212B;--side-on:#212833;--side-line:#252B36;
+  --ok:#6FD08A;--okbg:#12301C;--warn:#EDBE5C;--warnbg:#33290F;--bad:#F0807A;--badbg:#3A1A1A;--info:#8DB8F0;--infobg:#16264A;--greybg:#222833;--shadow:none}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-@media(prefers-color-scheme:dark){header{background:#16213A}}
-header h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
-header h1 b{color:var(--orange)}
-header .src{margin-inline-start:auto;font-size:12px;opacity:.85}
-button,select,input{font:inherit;color:inherit}
-.btn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
-.btn:hover{border-color:var(--orange)}
-header .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
-main{max-width:1280px;margin:0 auto;padding:18px 22px 60px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.kpi .n{font-size:26px;font-weight:700;line-height:1.1}
-.kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
-.kpi.bad .n{color:var(--bad)}.kpi.warn .n{color:var(--warn)}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
+button,select,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.shell{display:flex;height:100vh;height:100dvh}
+/* ---- side navigation (Taskana's rail) ---- */
+.side{width:240px;flex:none;background:var(--side-bg);color:var(--side-tx);display:flex;flex-direction:column;padding:16px 12px;border-inline-end:1px solid var(--side-line);overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px}
+.brand .logo{width:32px;height:32px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.brand b{font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.1;color:var(--brand);display:block}
+.brand small{display:block;color:var(--side-dim);font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;background:none;border-radius:8px;color:var(--side-dim);cursor:pointer;text-align:start;font-weight:500}
+.nav button .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav button:hover{background:var(--side-hover);color:var(--side-tx)}
+.nav button.on{background:var(--side-on);color:var(--side-tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06),inset 3px 0 0 var(--leaf)}
+[dir=rtl] .nav button.on{box-shadow:0 1px 2px rgba(0,0,0,.06),inset -3px 0 0 var(--leaf)}
+.nav .count{margin-inline-start:auto;font:600 11px var(--mono);background:var(--leaf);color:#1F1405;border-radius:10px;padding:0 7px}
+.nav .count.dim{background:var(--side-hover);color:var(--side-dim)}
+.nav-h{display:flex;align-items:center;justify-content:space-between;font:600 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--side-dim);padding:18px 10px 6px}
+.nav-h button{background:none;border:0;cursor:pointer;padding:2px 5px;color:var(--side-dim);border-radius:6px}
+.nav-h button:hover{background:var(--side-hover)}
+.nav .vw{font-size:13px;padding:6px 10px}
+.nav .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--grey)}
+.nav .dot.bad{background:var(--bad)}.nav .dot.warn{background:var(--meter-warn)}.nav .dot.ok{background:var(--meter-ok)}
+.side .grow{flex:1;min-height:12px}
+.side .me{border-top:1px solid var(--side-line);padding:12px 6px 0;font-size:12px;color:var(--side-dim);display:flex;flex-direction:column;gap:6px}
+.side .me .src{color:var(--side-tx);font-weight:600;font-size:12.5px}
+.side .me .row2{display:flex;flex-wrap:wrap;gap:6px}
+.side .me button{background:var(--side-on);border:1px solid var(--side-line);border-radius:7px;padding:3px 8px;cursor:pointer;font-size:12px;color:var(--side-tx)}
+.side .me button:hover{border-color:var(--leaf)}
+/* ---- main ---- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.top .burger{display:none}
+.crumbs{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);flex-wrap:wrap}
+.crumbs a{cursor:pointer;text-decoration:none}.crumbs a:hover{color:var(--ink);text-decoration:underline}
+.crumbs b{color:var(--ink);font-weight:650}
+.crumbs .sep{opacity:.5}
+[dir=rtl] .crumbs .sep{display:inline-block;transform:scaleX(-1)}
+.sp{flex:1}
+.search{position:relative}
+.search input{width:240px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.results{position:absolute;inset-inline-end:0;top:38px;width:340px;max-height:360px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:30;padding:4px}
+.results button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:7px 9px;border-radius:7px;cursor:pointer;text-align:start}
+.results button:hover{background:var(--panel2)}.results small{color:var(--muted);margin-inline-start:auto;white-space:nowrap}
+.results .none{padding:10px;color:var(--muted)}
+.newwrap{position:relative}
+.menu{position:absolute;inset-inline-end:0;top:38px;min-width:170px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:30;padding:4px}
+.menu button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:7px 10px;border-radius:7px;cursor:pointer;text-align:start}
+.menu button:hover{background:var(--panel2)}
+.scroll{flex:1;overflow:auto}
+.content{padding:22px 24px 60px;max-width:1320px;margin:0 auto}
+h1.pt{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ph .sub{color:var(--muted)}
+.badge{width:44px;height:44px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+@media(prefers-color-scheme:dark){.badge,.brand .logo{color:#0D1118}}
+.badge.sm{width:34px;height:34px;border-radius:9px;font-size:12px}
+/* ---- controls ---- */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:550;white-space:nowrap;color:var(--ink)}
+.btn:hover{border-color:var(--leaf)}
+.btn.pri{background:var(--leaf);border-color:var(--leaf);color:#1F1405}
+.btn.pri:hover{filter:brightness(.96)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn.bad{color:var(--bad)}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.kpi .n{font-size:25px;font-weight:700;line-height:1.1}.kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
+.kpi.bad .n{color:var(--bad)}.kpi.warn .n{color:var(--deep)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
-.bar input[type=search],.bar select{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+.bar input[type=search],.bar select,.fld input,.fld select,.fld textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
 .bar label.chk{display:flex;gap:5px;align-items:center;color:var(--muted)}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
-.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;cursor:pointer;color:var(--muted);white-space:nowrap}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--orange);font-weight:600}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;cursor:pointer;color:var(--muted);white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--leaf);font-weight:600}
+.tabs .c{font:600 11px var(--mono);background:var(--greybg);border-radius:9px;padding:0 6px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:auto;box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%}
-th,td{padding:8px 12px;text-align:start;border-bottom:1px solid var(--wash);vertical-align:middle}
+th,td{padding:8px 12px;text-align:start;border-bottom:1px solid var(--panel2);vertical-align:middle}
 th{font-size:12px;color:var(--muted);font-weight:600;background:var(--bg);position:sticky;top:0;white-space:nowrap}
-tr.client td{background:var(--wash);font-weight:650}
+tr[data-act]{cursor:pointer}tr[data-act]:hover td{background:var(--panel2)}
+tr.client td{background:var(--panel2);font-weight:650}
 tr.client td small{font-weight:400;color:var(--muted);margin-inline-start:8px}
 td.num,th.num{text-align:end;font-variant-numeric:tabular-nums}
-.chip{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;background:var(--wash);white-space:nowrap}
-.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}
-.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--info-bg);color:var(--info)}
-.meter{height:8px;background:var(--wash);border-radius:99px;overflow:hidden;min-width:90px;position:relative}
-.meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
-.meter.warn i{background:var(--warn)}.meter.bad i{background:var(--bad)}.meter.none i{background:var(--line)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap;background:var(--greybg);color:var(--muted)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}
+.chip.bad{background:var(--badbg);color:var(--bad)}.chip.info{background:var(--infobg);color:var(--info)}
+.meter{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:80px;position:relative}
+.meter i{display:block;height:100%;background:var(--meter-ok);border-radius:99px}
+.meter.warn i{background:var(--meter-warn)}.meter.bad i{background:var(--meter-bad)}.meter.none i{background:var(--line)}
 .cell{display:flex;gap:8px;align-items:center}.cell .meter{flex:1}.cell span{min-width:42px;text-align:end;font-variant-numeric:tabular-nums}
-.muted{color:var(--muted)}
+.muted{color:var(--muted)}.nm{font-weight:600}
 .empty{padding:34px;text-align:center;color:var(--muted)}
+.empty .btn{margin-top:10px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow)}
+.card.link{cursor:pointer}.card.link:hover{border-color:var(--leaf)}
 .card h3{margin:0 0 8px;font-size:14px}
-.risk{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--wash);align-items:flex-start}
+.card .top2{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.card .top2 .t{min-width:0}.card .top2 b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .stats{display:flex;gap:14px;color:var(--muted);font-size:12.5px;margin:8px 0;flex-wrap:wrap}
+.card .stats b{color:var(--ink)}
+.risk{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--panel2);align-items:flex-start;cursor:pointer}
 .risk:last-child{border:0}.risk .t{flex:1}.risk .t small{display:block;color:var(--muted)}
 .note{font-size:12px;color:var(--muted);margin-top:10px}
-dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:460px;width:92%}
+.dl{display:grid;grid-template-columns:140px 1fr;gap:8px 14px;margin:0}.dl dt{color:var(--muted)}.dl dd{margin:0}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+/* ---- task board ---- */
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;align-items:start}
+.col{background:var(--panel2);border-radius:12px;padding:10px}
+.col h4{margin:2px 4px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between}
+.tk{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
+.tk:hover{border-color:var(--leaf)}
+.tk .tt{font-weight:600;margin-bottom:5px}.tk .tm{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.tk .mv{margin-inline-start:auto;display:flex;gap:2px}
+.tk .mv button{border:1px solid var(--line);background:var(--bg);border-radius:6px;width:24px;height:22px;cursor:pointer;line-height:1;display:grid;place-items:center;padding:0}
+[dir=rtl] .tk .mv .ico{transform:scaleX(-1)}
+.tk.done .tt{text-decoration:line-through;color:var(--muted)}
+.av{width:22px;height:22px;border-radius:50%;background:var(--infobg);color:var(--info);display:inline-grid;place-items:center;font-size:10px;font-weight:700}
+/* ---- notes workspace ---- */
+.notes{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+.nlist{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.nlist .hd{padding:10px;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.nlist .hd input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.nitems{max-height:calc(100vh - 230px);overflow:auto}
+.ni{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--panel2);background:none;padding:10px 12px;cursor:pointer}
+.ni:hover{background:var(--panel2)}.ni.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--leaf)}
+[dir=rtl] .ni.on{box-shadow:inset -3px 0 0 var(--leaf)}
+.ni b{display:flex;gap:6px;align-items:center}.ni .ex{color:var(--muted);font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni .lk{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap}
+.editor{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-height:420px;display:flex;flex-direction:column;gap:10px}
+.editor input.ti{font-size:20px;font-weight:700;border:0;border-bottom:1px solid var(--line);background:none;padding:4px 0;outline:none}
+.editor textarea{flex:1;min-height:300px;resize:vertical;border:0;background:none;outline:none;line-height:1.6;font-size:14.5px}
+.editor .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.editor select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px;max-width:260px}
+.ncard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;box-shadow:var(--shadow)}
+.ncard:hover{border-color:var(--leaf)}.ncard b{display:flex;gap:6px;align-items:center;margin-bottom:4px}.ncard p{margin:0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.ncard small{display:block;margin-top:8px;color:var(--muted)}
+/* ---- dialogs ---- */
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:520px;width:94%;padding:18px 20px}
 dialog::backdrop{background:rgba(10,16,28,.5)}
-dialog h2{margin:0 0 8px;font-size:16px}dialog input[type=password]{width:100%;margin:8px 0;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
-.row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+dialog h2{margin:0 0 10px;font-size:17px}
+.fld{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}.fld label{font-size:12px;color:var(--muted);font-weight:600}
+.fld input,.fld select,.fld textarea{width:100%}.fld textarea{min-height:90px;resize:vertical}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .err{color:var(--bad);margin:6px 0 0}
+dialog input[type=password]{width:100%;margin:8px 0;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+/* ---- phone ---- */
+@media(max-width:860px){
+  .side{position:fixed;inset-block:0;inset-inline-start:0;z-index:40;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
+  [dir=rtl] .side{transform:translateX(100%)}
+  .shell.open .side{transform:none}
+  .top .burger{display:inline-flex}.top{padding:10px 14px}.search input{width:130px}
+  .content{padding:16px 14px 60px}.notes{grid-template-columns:1fr}.nitems{max-height:240px}
+}
 </style>
 </head>
 <body>
-<header>
-  <h1><b>GALIL</b> <span id="hTitle">Project dashboard</span></h1>
-  <span class="src" id="src"></span>
-  <button class="btn" id="bGit" type="button">Load from GitHub</button>
-  <button class="btn" id="bFile" type="button">Open backup file…</button>
-  <button class="btn" id="bDemo" type="button">Demo data</button>
-  <button class="btn" id="bLang" type="button" aria-label="English / עברית">EN / עב</button>
-  <input type="file" id="file" accept=".json,application/json" hidden>
-</header>
-<main id="app"></main>
+<div class="shell" id="shell">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <div class="top" id="top"></div>
+    <div class="scroll"><div class="content" id="app"></div></div>
+  </div>
+</div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="wsfile" accept=".json,application/json" hidden>
 
 <dialog id="dlg">
-  <form method="dialog" id="dlgForm">
-    <h2 id="dT">Connect to GitHub</h2>
+  <form id="dlgForm">
+    <h2 id="dT"></h2>
     <p class="muted" style="margin:0" id="dP"></p>
-    <input type="password" id="tok" placeholder="GitHub access token" autocomplete="off">
+    <input type="password" id="tok" autocomplete="off">
     <div class="err" id="dlgErr"></div>
-    <div class="row"><button class="btn" value="cancel" type="button" id="dlgCancel"></button><button class="btn" id="dlgOk" value="ok"></button></div>
+    <div class="row"><button class="btn" type="button" id="dlgCancel"></button><button class="btn pri" id="dlgOk" type="submit"></button></div>
   </form>
 </dialog>
+<dialog id="frm"><form id="frmF"><h2 id="frmT"></h2><div id="frmB"></div><div class="err" id="frmE"></div><div class="row"><button class="btn" type="button" id="frmC"></button><button class="btn pri" id="frmOk" type="submit"></button></div></form></dialog>
 
 <script>
 "use strict";
-/* ---------------- settings: the same repository and branch as Employee Portal/config.js ---------------- */
-var CFG = { owner: "DannyGelman95", repo: "Galil", branch: "workdesk-data", path: "workdesk/workdesk-data.json", tokenKey: "galil-portal-github-token" };
+/* ============================ settings ============================ */
+/* the same repository and branch as Employee Portal/config.js */
+var CFG = { owner: "DannyGelman95", repo: "Galil", branch: "workdesk-data", path: "workdesk/workdesk-data.json", tokenKey: "galil-portal-github-token", wsKey: "galil-dashboard-workspace-v1" };
 var DAY = 864e5;
-/* language: the portal's own switch (same saved choice), English or Hebrew */
 var LANG_KEY = "galil-portal-lang", L = "en";
 try { L = localStorage.getItem(LANG_KEY) === "he" ? "he" : "en"; } catch (e) {}
+
+/* ============================ Hebrew ============================ */
 var HE = {
-"Project dashboard":"לוח בקרה לפרויקטים","No data loaded":"לא נטענו נתונים","Load from GitHub":"טעינה מ-GitHub","Open backup file…":"פתיחת קובץ גיבוי…","Demo data":"נתוני הדגמה",
-"Demo data (made up)":"נתוני הדגמה (מומצאים)","Loading…":"טוען…","Load failed":"הטעינה נכשלה",
-"Choose a data source above. <b>Load from GitHub</b> reads WorkDesk live; <b>Demo data</b> shows how the page works.":"בחרו מקור נתונים למעלה. <b>טעינה מ-GitHub</b> קוראת את WorkDesk בזמן אמת; <b>נתוני הדגמה</b> מראים איך הדף עובד.",
+"Projects":"פרויקטים","Dashboard":"לוח בקרה","Clients":"לקוחות","Tasks":"משימות","Notes":"הערות",
+"Project management":"ניהול פרויקטים","No data loaded":"לא נטענו נתונים","Load from GitHub":"טעינה מ-GitHub","Open backup file…":"פתיחת קובץ גיבוי…","Demo data":"נתוני הדגמה","Demo data (made up)":"נתוני הדגמה (מומצאים)",
+"Loading…":"טוען…","Export / import":"ייצוא / ייבוא","New":"חדש","New client":"לקוח חדש","New project":"פרויקט חדש","New task":"משימה חדשה","New note":"הערה חדשה",
+"Search…":"חיפוש…","No results":"אין תוצאות","Client":"לקוח","Project":"פרויקט","Task":"משימה","Note":"הערה","Local":"מקומי",
 "Connect to GitHub":"התחברות ל-GitHub","Paste a GitHub access token that can read the <code>workdesk-data</code> branch. It is kept in this browser only (the Employee Portal uses the same one).":"הדביקו אסימון גישה של GitHub שיכול לקרוא את הענף <code>workdesk-data</code>. הוא נשמר בדפדפן זה בלבד (פורטל העובדים משתמש באותו אסימון).",
-"GitHub access token":"אסימון גישה של GitHub","Cancel":"ביטול","Connect":"התחברות",
-"Open projects":"פרויקטים פתוחים","Clients":"לקוחות","Hours this month":"שעות החודש","Budget used (open projects)":"ניצול תקציב (פרויקטים פתוחים)","Projects in trouble":"פרויקטים בבעיה","Projects to watch":"פרויקטים למעקב",
+"GitHub access token":"אסימון גישה של GitHub","Cancel":"ביטול","Connect":"התחברות","Save":"שמירה","Add":"הוספה","Delete":"מחיקה","Edit":"עריכה","Close":"סגירה","Copy":"העתקה","Copied":"הועתק",
+"Open projects":"פרויקטים פתוחים","Hours this month":"שעות החודש","Budget used (open projects)":"ניצול תקציב (פרויקטים פתוחים)","Projects in trouble":"פרויקטים בבעיה","Projects to watch":"פרויקטים למעקב","Open tasks":"משימות פתוחות","Overdue tasks":"משימות באיחור",
 "Search project, client, owner…":"חיפוש פרויקט, לקוח, בעלים…","All clients":"כל הלקוחות","All statuses":"כל הסטטוסים","Show Done":"הצגת פרויקטים שהושלמו","Include internal":"כולל פנימיים",
-"Clients & projects":"לקוחות ופרויקטים","Budget & hours":"תקציב ושעות","Deadlines & risk":"מועדים וסיכונים","Team workload":"עומס הצוות",
-"No projects match the filters.":"אין פרויקטים התואמים את הסינון.","Project":"פרויקט","Status":"סטטוס","Owner":"בעלים","Ends":"מסתיים","Budget used":"ניצול תקציב","Hours":"שעות","Health":"מצב",
+"Overview":"סקירה","Budget & hours":"תקציב ושעות","Team workload":"עומס הצוות","Team":"צוות","Details":"פרטים",
+"No projects match the filters.":"אין פרויקטים התואמים את הסינון.","Status":"סטטוס","Owner":"בעלים","Ends":"מסתיים","Starts":"מתחיל","Budget used":"ניצול תקציב","Hours":"שעות","Health":"מצב",
 "{0} open · {1} total · {2} h recorded":"פתוחים: {0} · בסך הכול: {1} · שעות שדווחו: {2}","(no client)":"(ללא לקוח)","On track":"במסלול",
 "Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.":"שעות הן רישומי עבודה שלא נדחו ואינם טיוטה. ניצול תקציב = שעות שדווחו ÷ שעות בתקציב.",
-"Work order":"הזמנת עבודה","Basis":"בסיס","Left":"נותר","Delivered":"נמסר","No budget":"אין תקציב","no budget":"אין תקציב","No work orders with a budget or recorded hours.":"אין הזמנות עבודה עם תקציב או שעות מדווחות.",
-"Hours per month on these projects":"שעות לחודש בפרויקטים אלה","Hours per month":"שעות לחודש",
+"Work order":"הזמנת עבודה","Basis":"בסיס","Left":"נותר","Delivered":"נמסר","Budget":"תקציב","no budget":"אין תקציב","No work orders with a budget or recorded hours.":"אין הזמנות עבודה עם תקציב או שעות מדווחות.",
+"Hours per month on these projects":"שעות לחודש בפרויקטים אלה","Hours per month":"שעות לחודש","Work orders":"הזמנות עבודה",
 "Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.":"ערך שלילי ב״נותר״ פירושו שהזמנת העבודה ניצלה יותר שעות מהתקציב. תקציב כספי מוצג ב-₪; פס הניצול עדיין משווה שעות.",
 "Needs attention ({0})":"דורש טיפול ({0})","Nothing flagged. Every open project is on track.":"אין התראות. כל הפרויקטים הפתוחים במסלול.","Next end dates":"מועדי סיום קרובים","No open project has an end date.":"לאף פרויקט פתוח אין מועד סיום.",
 "{0} d late":"באיחור של {0} ימים","today":"היום","in {0} d":"בעוד {0} ימים",
-"Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days.":"התראות: חריגה ממועד הסיום; סיום בתוך 14 ימים; חסום או ממתין למידע; מעל 85% / 100% מהשעות בתקציב; ללא דיווח שעות 14 ימים.",
-"Person":"עובד","Projects":"פרויקטים","Last 30 days":"30 הימים האחרונים","This month":"החודש","Allowance used":"מכסה שנוצלה","No assignments or time on these projects.":"אין שיבוצים או שעות בפרויקטים אלה.",
+"Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days; overdue tasks.":"התראות: חריגה ממועד הסיום; סיום בתוך 14 ימים; חסום או ממתין למידע; מעל 85% / 100% מהשעות בתקציב; ללא דיווח שעות 14 ימים; משימות באיחור.",
+"Person":"עובד","Last 30 days":"30 הימים האחרונים","This month":"החודש","Allowance used":"מכסה שנוצלה","No assignments or time on these projects.":"אין שיבוצים או שעות בפרויקטים אלה.",
 "“Last 30 days” compares the hours with a full load of {0} h a week. Allowance used = hours on the work orders a person is assigned to, against the allowance hours granted.":"״30 הימים האחרונים״ משווה את השעות למשרה מלאה של {0} שעות בשבוע. מכסה שנוצלה = שעות בהזמנות העבודה שהעובד משובץ אליהן, מול שעות המכסה שהוקצו.",
 "Overdue by {0} d":"באיחור של {0} ימים","Due in {0} d":"מסתיים בעוד {0} ימים","Blocked":"חסום","Waiting for information":"ממתין למידע","Over budget ({0}%)":"חריגה מהתקציב ({0}%)","Budget {0}% used":"{0}% מהתקציב נוצלו",
-"No time recorded for {0} d":"ללא דיווח שעות {0} ימים","No time recorded yet":"טרם דווחו שעות",
+"No time recorded for {0} d":"ללא דיווח שעות {0} ימים","No time recorded yet":"טרם דווחו שעות","{0} overdue tasks":"{0} משימות באיחור",
 "Active":"פעיל","WIP":"בעבודה","Draft A":"טיוטה א׳","Draft B":"טיוטה ב׳","Final Draft":"טיוטה סופית","Pending Information":"ממתין למידע","Pending Review":"ממתין לסקירה","On hold":"בהמתנה","Done":"הושלם",
-"Budget":"תקציב","Hours":"שעות","Money":"כסף","Pages":"עמודים","Words":"מילים",
-"Live · GitHub {0} · {1}":"חי · GitHub {0} · {1}","File · {0}":"קובץ · {0}",
-"That isn't WorkDesk data.":"אלה אינם נתוני WorkDesk.","Couldn't read that file.":"לא ניתן לקרוא את הקובץ.",
-"GitHub refused the token. Check that it can read {0}.":"GitHub דחה את האסימון. ודאו שהוא יכול לקרוא את {0}.","No WorkDesk data found on the {0} branch yet.":"עדיין אין נתוני WorkDesk בענף {0}.","GitHub answered {0}.":"GitHub החזיר {0}."
+"Money":"כסף","Pages":"עמודים","Words":"מילים",
+"Live · GitHub {0} · {1}":"חי · GitHub {0} · {1}","File · {0}":"קובץ · {0}","That isn't WorkDesk data.":"אלה אינם נתוני WorkDesk.","Couldn't read that file.":"לא ניתן לקרוא את הקובץ.",
+"GitHub refused the token. Check that it can read {0}.":"GitHub דחה את האסימון. ודאו שהוא יכול לקרוא את {0}.","No WorkDesk data found on the {0} branch yet.":"עדיין אין נתוני WorkDesk בענף {0}.","GitHub answered {0}.":"GitHub החזיר {0}.",
+"Add project":"הוספת פרויקט","Add task":"הוספת משימה","Add client":"הוספת לקוח",
+"No clients yet. Load WorkDesk data, or add a client of your own.":"אין עדיין לקוחות. טענו נתוני WorkDesk או הוסיפו לקוח משלכם.","No projects yet.":"אין עדיין פרויקטים.","No tasks yet.":"אין עדיין משימות.","No notes yet.":"אין עדיין הערות.",
+"Not found":"לא נמצא","That client or project isn't in the loaded data.":"הלקוח או הפרויקט אינם בנתונים שנטענו.","Back to the dashboard":"חזרה ללוח הבקרה",
+"To do":"לביצוע","In progress":"בעבודה","Title":"כותרת","Linked to":"מקושר אל","(nothing)":"(ללא קישור)","Due date":"תאריך יעד","Assigned to":"משויך אל","(nobody)":"(אף אחד)","Notes / details":"הערות / פרטים",
+"Name":"שם","Initials":"ראשי תיבות","Contact name":"איש קשר","Contact email":"אימייל איש קשר","Phone":"טלפון","Client (required)":"לקוח (חובה)","Description":"תיאור","Start date":"תאריך התחלה","End date":"תאריך סיום",
+"Required":"שדה חובה","Delete “{0}”?":"למחוק את “{0}”?","This can't be undone. Projects, tasks and notes linked to it stay, but lose the link.":"לא ניתן לבטל. פרויקטים, משימות והערות המקושרים אליו יישארו אך יאבדו את הקישור.","This can't be undone.":"לא ניתן לבטל.",
+"Untitled":"ללא כותרת","Untitled note":"הערה ללא כותרת","Unpin":"ביטול הצמדה","Pin":"הצמדה","Updated {0}":"עודכן {0}","Write here…":"כתבו כאן…","Search notes…":"חיפוש הערות…","Search tasks…":"חיפוש משימות…",
+"Move left":"הזזה","Move right":"הזזה","Email":"אימייל","Managed in WorkDesk — read only here.":"מנוהל ב-WorkDesk — לקריאה בלבד כאן.","Added here (kept in this browser)":"נוסף כאן (נשמר בדפדפן זה)",
+"Your clients, projects, tasks and notes added here are kept in this browser. WorkDesk is never changed. Export them to keep a copy or move them to another computer.":"לקוחות, פרויקטים, משימות והערות שהוספתם כאן נשמרים בדפדפן זה. WorkDesk לעולם אינו משתנה. ייצאו כדי לשמור עותק או להעביר למחשב אחר.",
+"Export workspace":"ייצוא סביבת העבודה","Import workspace":"ייבוא סביבת העבודה","Imported {0} items.":"יובאו {0} פריטים.","That isn't a workspace file.":"זה אינו קובץ סביבת עבודה.","Download":"הורדה",
+"Showing everything linked to this client.":"מוצג כל מה שמקושר ללקוח זה.","Open":"פתוחים","Due":"יעד","Overdue":"באיחור","Menu":"תפריט","Language":"שפה",
+"Start by loading WorkDesk data from the sidebar, or add your own clients and projects.":"התחילו בטעינת נתוני WorkDesk מהתפריט הצדדי, או הוסיפו לקוחות ופרויקטים משלכם.",
+"Tasks and notes you add are kept in this browser (see Export / import).":"משימות והערות שתוסיפו נשמרות בדפדפן זה (ראו ייצוא / ייבוא)."
 };
 function t(s) { var r = (L === "he" && HE[s]) || s, a = arguments; for (var i = 1; i < a.length; i++) r = r.replace("{" + (i - 1) + "}", a[i]); return r; }
-var STATE = { db: null, source: "", tab: "overview", flt: { client: "", status: "", q: "", internal: false, done: false } };
 
-/* ---------------- small helpers ---------------- */
+/* ============================ helpers ============================ */
+var PROJECT_STATUSES = ["Active", "WIP", "Draft A", "Draft B", "Final Draft", "Pending Information", "Pending Review", "Blocked", "On hold", "Done"];
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; }); }
 function $(id) { return document.getElementById(id); }
 function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
@@ -141,21 +281,55 @@ function todayD() { var n = new Date(); return new Date(n.getFullYear(), n.getMo
 function daysBetween(a, b) { return Math.round((b - a) / DAY); }
 function ltr(x) { return "<bdi dir=\"ltr\">" + x + "</bdi>"; }   /* numbers with units keep their order in right-to-left text */
 function fmt(n, dp) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: dp == null ? 0 : dp }); }
-function fmtDate(s) { var d = parseD(s); return d ? d.toLocaleDateString(L === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
+function loc() { return L === "he" ? "he-IL" : "en-GB"; }
+function fmtDate(s) { var d = s instanceof Date ? s : parseD(s); return d ? d.toLocaleDateString(loc(), { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
 function entryHours(e) { return (+e.red || 0) + (+e.yellow || 0) + (+e.blue || 0); }
 function byId(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; }
+function byName(a, b) { return String(a.name).localeCompare(String(b.name), L === "he" ? "he" : "en"); }
 function userName(U, id) { var u = U[id]; return u ? ((L === "he" && u.fullNameHe) || u.name || u.fullName || ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.email || id) : "—"; }
+function initials(n) { var p = String(n || "?").trim().split(/\s+/); return ((p[0] || "?")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); }
+function uid() { return "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+var ICONS = {
+  dash: "<rect x='3' y='3' width='7' height='9' rx='1.5'/><rect x='14' y='3' width='7' height='5' rx='1.5'/><rect x='14' y='12' width='7' height='9' rx='1.5'/><rect x='3' y='16' width='7' height='5' rx='1.5'/>",
+  clients: "<path d='M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01M12 10h.01'/>",
+  projects: "<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>",
+  tasks: "<rect x='4' y='4' width='16' height='16' rx='3'/><path d='m8.5 12 2.5 2.5 4.5-5'/>",
+  notes: "<path d='M5 3h10l4 4v14H5z'/><path d='M15 3v4h4M8.5 12h7M8.5 16h5'/>",
+  plus: "<path d='M12 5v14M5 12h14'/>", right: "<path d='m9 6 6 6-6 6'/>", left: "<path d='m15 6-6 6 6 6'/>", menu: "<path d='M4 7h16M4 12h16M4 17h16'/>",
+  pin: "<path d='M9 3h6l-1 6 3 3H7l3-3zM12 12v9'/>", trash: "<path d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/>", edit: "<path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/>"
+};
+function ico(n) { return "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">" + ICONS[n] + "</svg>"; }
 
-/* ---------------- the numbers ---------------- */
-/* Everything the page shows is computed here from the WorkDesk records. */
+/* ============================ the workspace (what people add here) ============================ */
+var MEM = null;
+function emptyWS() { return { clients: [], projects: [], tasks: [], notes: [] }; }
+function normWS(o) { var w = emptyWS(); if (o && typeof o === "object") Object.keys(w).forEach(function (k) { if (Array.isArray(o[k])) w[k] = o[k]; }); return w; }
+function loadWS() { try { return normWS(JSON.parse(localStorage.getItem(CFG.wsKey) || "null")); } catch (e) { return MEM || emptyWS(); } }
+var WS = loadWS();
+function saveWS() { MEM = WS; try { localStorage.setItem(CFG.wsKey, JSON.stringify(WS)); } catch (e) {} }
+
+/* ============================ state ============================ */
+var STATE = { db: null, srcFn: null, route: { v: "dashboard", id: "" }, tabs: {}, flt: { client: "", status: "", q: "", internal: false, done: false },
+  tflt: { q: "", status: "", client: "" }, nq: "", noteSel: "", menu: "", search: "", loading: false, M: null };
+function emptyDB() { return { users: [], clients: [], projects: [], workOrders: [], budgets: [], assignments: [], entries: [], settings: { weeklyHours: 42 } }; }
+/* WorkDesk's records plus the workspace's own clients and projects, as one set the dashboard can compute over */
+function eff() {
+  var d = STATE.db || emptyDB();
+  var projects = WS.projects.map(function (p) { return Object.assign({ isWoTracked: false, local: true }, p); });
+  var clients = WS.clients.map(function (c) { return Object.assign({ local: true }, c); });
+  return Object.assign({}, d, { clients: d.clients.concat(clients), projects: d.projects.concat(projects) });
+}
+
+/* ============================ the numbers ============================ */
+/* Everything the page shows is computed here from the records; nothing is stored back. */
 function compute(db) {
   var today = todayD(), t0 = today.getTime();
-  var C = byId(db.clients), U = byId(db.users), W = byId(db.workOrders);
+  var C = byId(db.clients), U = byId(db.users), W = {};
   var monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
-  var P = {}, out = { today: today, clients: C, users: U, projects: [], wos: [], people: {} };
+  var P = {}, out = { today: today, clients: C, users: U, projects: [], wos: [], people: {}, P: P };
 
   (db.projects || []).forEach(function (p) {
-    P[p.id] = { p: p, client: C[p.clientId], hours: 0, hours30: 0, hoursMonth: 0, last: null, budgetHours: 0, budgetMoney: 0, rate: 0, wos: [], people: {} };
+    P[p.id] = { p: p, client: C[p.clientId], hours: 0, hours30: 0, hoursMonth: 0, last: null, budgetHours: 0, budgetMoney: 0, wos: [], people: {}, tasks: { todo: 0, doing: 0, done: 0, overdue: 0 }, noteCount: 0 };
   });
   (db.workOrders || []).forEach(function (w) {
     var rec = { w: w, project: P[w.projectId], hours: 0, budgetHours: 0, budgetMoney: 0, basis: "", units: 0, produced: 0, unitName: "" };
@@ -164,9 +338,10 @@ function compute(db) {
   (db.budgets || []).forEach(function (b) {
     var pr = P[b.projectId], wo = b.workOrderId && W[b.workOrderId] && W[b.workOrderId].project ? W[b.workOrderId] : null;
     if (!pr && wo) pr = wo.project;
-    if (pr) { pr.budgetHours += +b.hours || 0; if (b.basis === "Money") pr.budgetMoney += +b.amount || 0; if (+b.rate) pr.rate = +b.rate; }
+    if (pr) { pr.budgetHours += +b.hours || 0; if (b.basis === "Money") pr.budgetMoney += +b.amount || 0; }
     if (wo) { wo.budgetHours += +b.hours || 0; wo.basis = b.basis || ""; if (b.basis === "Money") wo.budgetMoney += +b.amount || 0; wo.units += +b.units || 0; wo.produced += +b.produced || 0; wo.unitName = b.unitName || ""; }
   });
+  var hoursByUserWo = {};
   (db.entries || []).forEach(function (e) {
     if (e.type && e.type !== "Work") return;                       // sick and vacation are not project time
     if (e.status === "rejected" || e.status === "draft") return;
@@ -176,17 +351,21 @@ function compute(db) {
     if (d.getTime() >= monthStart) pr.hoursMonth += h;
     if (!pr.last || d > pr.last) pr.last = d;
     var u = e.assignee; if (u) pr.people[u] = (pr.people[u] || 0) + h;
-    var wo = W[e.workOrderId]; if (wo && wo.w) wo.hours += h;
-    if (u) { var pp = out.people[u] = out.people[u] || { id: u, hours30: 0, hoursMonth: 0, allowance: 0, onAllowance: 0, projects: {} }; if (t0 - d.getTime() <= 30 * DAY) pp.hours30 += h; if (d.getTime() >= monthStart) pp.hoursMonth += h; pp.projects[e.projectId] = true; }
+    var wo = W[e.workOrderId]; if (wo && wo.w) { wo.hours += h; if (u) hoursByUserWo[u + "|" + e.workOrderId] = (hoursByUserWo[u + "|" + e.workOrderId] || 0) + h; }
+    if (u) { var pp = person(out, u); if (t0 - d.getTime() <= 30 * DAY) pp.hours30 += h; if (d.getTime() >= monthStart) pp.hoursMonth += h; pp.projects[e.projectId] = true; }
   });
   (db.assignments || []).forEach(function (a) {
-    var pp = out.people[a.userId] = out.people[a.userId] || { id: a.userId, hours30: 0, hoursMonth: 0, allowance: 0, onAllowance: 0, projects: {} };
-    pp.projects[a.projectId] = true; pp.allowance += +a.allowanceHours || 0;
+    var pp = person(out, a.userId); pp.projects[a.projectId] = true; pp.allowance += +a.allowanceHours || 0;
+    var wo = a.workOrderId ? W[a.workOrderId] : null; if (wo && +a.allowanceHours) pp.onAllowance += hoursByUserWo[a.userId + "|" + a.workOrderId] || 0;
     var pr = P[a.projectId]; if (pr && a.userId) pr.people[a.userId] = pr.people[a.userId] || 0;
   });
-  Object.keys(out.people).forEach(function (u) {          // hours used against allowances = hours on the assigned work orders
-    var pp = out.people[u]; (db.assignments || []).forEach(function (a) { if (a.userId === u && +a.allowanceHours) { var wo = a.workOrderId ? W[a.workOrderId] : null; if (wo) pp.onAllowance += hoursBy(db, u, wo.w.id); } });
+  /* the workspace's tasks and notes, counted per project */
+  WS.tasks.forEach(function (k) {
+    var pr = P[k.projectId]; if (!pr) return;
+    pr.tasks[k.status || "todo"]++;
+    if (k.status !== "done" && k.due && parseD(k.due) < today) pr.tasks.overdue++;
   });
+  WS.notes.forEach(function (n) { var pr = P[n.projectId]; if (pr) pr.noteCount++; });
 
   Object.keys(P).forEach(function (id) {
     var r = P[id], p = r.p, end = parseD(p.endDate), flags = [];
@@ -200,7 +379,8 @@ function compute(db) {
     if (p.status === "Pending Information") flags.push({ k: "warn", t: t("Waiting for information"), s: 2 });
     if (r.burn != null && r.burn > 1) flags.push({ k: "bad", t: t("Over budget ({0}%)", Math.round(r.burn * 100)), s: 3 });
     else if (r.burn != null && r.burn >= .85 && r.open) flags.push({ k: "warn", t: t("Budget {0}% used", Math.round(r.burn * 100)), s: 2 });
-    if (r.open && p.status !== "Blocked" && r.idle != null && r.idle > 14 && !(p.isWoTracked === false)) flags.push({ k: "warn", t: t("No time recorded for {0} d", r.idle), s: 1 });
+    if (r.tasks.overdue) flags.push({ k: "warn", t: t("{0} overdue tasks", r.tasks.overdue), s: 2 });
+    if (r.open && p.status !== "Blocked" && r.idle != null && r.idle > 14 && p.isWoTracked !== false) flags.push({ k: "warn", t: t("No time recorded for {0} d", r.idle), s: 1 });
     if (r.open && r.last == null && p.startDate && parseD(p.startDate) < today && p.isWoTracked !== false) flags.push({ k: "warn", t: t("No time recorded yet"), s: 1 });
     r.flags = flags.sort(function (a, b) { return b.s - a.s; });
     r.health = flags.some(function (f) { return f.k === "bad"; }) ? "bad" : flags.some(function (f) { return f.k === "warn"; }) ? "warn" : "ok";
@@ -209,18 +389,58 @@ function compute(db) {
   });
   return out;
 }
-function hoursBy(db, user, wo) { var t = 0; (db.entries || []).forEach(function (e) { if (e.assignee === user && e.workOrderId === wo && (!e.type || e.type === "Work") && e.status !== "rejected" && e.status !== "draft") t += entryHours(e); }); return t; }
+function person(out, u) { return out.people[u] = out.people[u] || { id: u, hours30: 0, hoursMonth: 0, allowance: 0, onAllowance: 0, projects: {} }; }
+function clientStats(M, cid) {
+  var s = { projects: [], open: 0, hours: 0, budgetH: 0, hoursB: 0, bad: 0, warn: 0, tasks: 0 };
+  M.projects.forEach(function (r) {
+    if (r.p.clientId !== cid) return; s.projects.push(r);
+    if (r.open) { s.open++; if (r.health === "bad") s.bad++; else if (r.health === "warn") s.warn++; if (r.budgetHours) { s.budgetH += r.budgetHours; s.hoursB += r.hours; } }
+    s.hours += r.hours;
+  });
+  WS.tasks.forEach(function (k) { if (k.status !== "done" && taskClientId(M, k) === cid) s.tasks++; });
+  s.burn = s.budgetH ? s.hoursB / s.budgetH : null; s.health = s.bad ? "bad" : s.warn ? "warn" : "ok";
+  return s;
+}
+function taskClientId(M, k) { return k.projectId && M.P[k.projectId] ? M.P[k.projectId].p.clientId : k.clientId || ""; }
 
-/* ---------------- rendering ---------------- */
-function chip(k, t) { return "<span class=\"chip " + k + "\">" + esc(t) + "</span>"; }
-function statusChip(s) { var k = { "Active": "ok", "WIP": "info", "Final Draft": "info", "Blocked": "bad", "Pending Information": "warn", "Pending Review": "warn", "Done": "", "On hold": "" }[s]; return chip(k == null ? "" : k, s ? t(s) : "—"); }
+/* ============================ small pieces ============================ */
+function chip(k, x) { return "<span class=\"chip " + k + "\">" + esc(x) + "</span>"; }
+function statusChip(s) { var k = { "Active": "ok", "WIP": "info", "Final Draft": "info", "Blocked": "bad", "Pending Information": "warn", "Pending Review": "warn" }[s]; return chip(k || "", s ? t(s) : "—"); }
 function meter(r, label) {
   if (r == null) return "<div class=\"cell\"><div class=\"meter none\"><i style=\"width:0\"></i></div><span class=\"muted\">" + t("no budget") + "</span></div>";
   var k = r > 1 ? "bad" : r >= .85 ? "warn" : "";
   return "<div class=\"cell\"><div class=\"meter " + k + "\"><i style=\"width:" + Math.min(100, Math.round(r * 100)) + "%\"></i></div><span>" + ltr(label || Math.round(r * 100) + "%") + "</span></div>";
 }
-function visible(M) {
-  var f = STATE.flt, q = f.q.trim().toLowerCase();
+function kpi(n, l, k) { return "<div class=\"kpi " + (k || "") + "\"><div class=\"n\">" + ltr(esc(n)) + "</div><div class=\"l\">" + esc(l) + "</div></div>"; }
+function healthChips(r, n) { return r.flags.length ? r.flags.slice(0, n || 2).map(function (x) { return chip(x.k, x.t); }).join(" ") : chip("ok", t("On track")); }
+function tabsBar(key, list, def) {
+  var cur = STATE.tabs[key] || def;
+  return "<div class=\"tabs\" role=\"tablist\">" + list.map(function (x) { return "<button role=\"tab\" data-act=\"tab\" data-key=\"" + key + "\" data-tab=\"" + x[0] + "\" aria-selected=\"" + (cur === x[0]) + "\">" + esc(x[1]) + (x[2] != null ? " <span class=\"c\">" + x[2] + "</span>" : "") + "</button>"; }).join("") + "</div>";
+}
+function curTab(key, def) { return STATE.tabs[key] || def; }
+function empty(msg, btn) { return "<div class=\"empty\">" + esc(msg) + (btn || "") + "</div>"; }
+function addBtn(act, label, data) { return "<button class=\"btn pri sm\" data-act=\"" + act + "\" " + (data || "") + ">" + ico("plus") + esc(label) + "</button>"; }
+
+/* ============================ routing ============================ */
+/* #dashboard #clients #projects #tasks #notes  ·  #client-<id> #project-<id> #note-<id> */
+function parseRoute(h) {
+  h = (h || "").replace(/^#/, ""); try { h = decodeURIComponent(h); } catch (e) {}
+  var i = h.indexOf("-"), v = i < 0 ? h : h.slice(0, i), id = i < 0 ? "" : h.slice(i + 1);
+  if (["dashboard", "clients", "projects", "tasks", "notes", "client", "project", "note"].indexOf(v) < 0) return { v: "dashboard", id: "" };
+  if (v === "note") return { v: "notes", id: id };
+  return { v: v, id: id };
+}
+function go(to) {
+  STATE.menu = ""; STATE.search = ""; $("shell").classList.remove("open");
+  STATE.route = parseRoute(to); if (STATE.route.v === "notes" && STATE.route.id) STATE.noteSel = STATE.route.id;
+  try { if (location.hash.slice(1) !== to) history.replaceState(null, "", "#" + to); } catch (e) {}
+  render(); var sc = document.querySelector(".scroll"); if (sc) sc.scrollTop = 0;
+}
+window.addEventListener("hashchange", function () { var r = parseRoute(location.hash); if (r.v !== STATE.route.v || r.id !== STATE.route.id) go(location.hash.slice(1)); });
+
+/* ============================ render ============================ */
+function visible(M, f) {
+  var q = f.q.trim().toLowerCase();
   return M.projects.filter(function (r) {
     if (r.internal && !f.internal) return false;
     if (!f.done && r.p.status === "Done") return false;
@@ -230,91 +450,73 @@ function visible(M) {
     return true;
   });
 }
-
 function render() {
-  var app = $("app");
-  if (!STATE.db) return;
-  var M = STATE.M = compute(STATE.db), rows = visible(M), f = STATE.flt;
+  var ae = document.activeElement, aid = ae && ae.id, pos = ae && ae.selectionStart;
+  var M = STATE.M = compute(eff());
+  $("side").innerHTML = sideHTML(M); $("top").innerHTML = topHTML(M);
+  var R = STATE.route, page = { dashboard: pgDashboard, clients: pgClients, projects: pgProjects, tasks: pgTasks, notes: pgNotes, client: pgClient, project: pgProject }[R.v];
+  $("app").innerHTML = page(M);
+  if (aid && /^(fq|tq|nq|sq)$/.test(aid) && $(aid)) { var e = $(aid); e.focus(); try { e.setSelectionRange(pos, pos); } catch (x) {} }
+}
+
+function sideHTML(M) {
+  var R = STATE.route, openTasks = WS.tasks.filter(function (k) { return k.status !== "done"; }).length;
+  var nav = [["dashboard", t("Dashboard"), "dash"], ["clients", t("Clients"), "clients"], ["projects", t("Projects"), "projects"], ["tasks", t("Tasks"), "tasks", openTasks || ""], ["notes", t("Notes"), "notes", WS.notes.length || ""]];
+  var clients = Object.keys(M.clients).map(function (k) { return M.clients[k]; }).filter(function (c) { return !c.isInternal; }).sort(byName);
+  var h = "<div class=\"brand\"><div class=\"logo\">G</div><div><b>GALIL</b><small>" + t("Project management") + "</small></div></div><nav class=\"nav\">";
+  nav.forEach(function (n) { h += "<button data-act=\"go\" data-to=\"" + n[0] + "\" class=\"" + (R.v === n[0] ? "on" : "") + "\">" + ico(n[2]) + "<span class=\"lbl\">" + n[1] + "</span>" + (n[3] ? "<span class=\"count" + (n[0] === "notes" ? " dim" : "") + "\">" + n[3] + "</span>" : "") + "</button>"; });
+  h += "</nav><div class=\"nav-h\"><span>" + t("Clients") + "</span><button data-act=\"new\" data-kind=\"client\" title=\"" + esc(t("New client")) + "\" aria-label=\"" + esc(t("New client")) + "\">" + ico("plus") + "</button></div><nav class=\"nav\">";
+  clients.forEach(function (c) {
+    var s = clientStats(M, c.id), on = R.v === "client" && R.id === c.id;
+    h += "<button class=\"vw " + (on ? "on" : "") + "\" data-act=\"go\" data-to=\"client-" + esc(c.id) + "\"><span class=\"dot " + (s.open ? s.health : "") + "\"></span><span class=\"lbl\">" + esc(c.name) + "</span>" + (s.open ? "<span class=\"count dim\">" + s.open + "</span>" : "") + "</button>";
+  });
+  h += "</nav><div class=\"grow\"></div><div class=\"me\"><div class=\"src\">" + esc(STATE.loading ? t("Loading…") : STATE.srcFn ? STATE.srcFn() : t("No data loaded")) + "</div><div class=\"row2\">" +
+    "<button data-act=\"src\" data-s=\"git\">" + t("Load from GitHub") + "</button><button data-act=\"src\" data-s=\"file\">" + t("Open backup file…") + "</button><button data-act=\"src\" data-s=\"demo\">" + t("Demo data") + "</button></div><div class=\"row2\">" +
+    "<button data-act=\"ws\">" + t("Export / import") + "</button><button data-act=\"lang\" aria-label=\"" + t("Language") + "\">EN / עב</button></div></div>";
+  return h;
+}
+
+function crumbs(M) {
+  var R = STATE.route, a = function (to, l) { return "<a data-act=\"go\" data-to=\"" + esc(to) + "\">" + esc(l) + "</a>"; }, sep = "<span class=\"sep\">›</span>";
+  if (R.v === "client") { var c = M.clients[R.id]; return a("clients", t("Clients")) + sep + "<b>" + esc(c ? c.name : "…") + "</b>"; }
+  if (R.v === "project") { var pr = M.P[R.id]; if (!pr) return a("projects", t("Projects")); return a("clients", t("Clients")) + sep + (pr.client ? a("client-" + pr.client.id, pr.client.name) + sep : "") + "<b>" + esc(pr.p.name) + "</b>"; }
+  return "<b>" + esc({ dashboard: t("Dashboard"), clients: t("Clients"), projects: t("Projects"), tasks: t("Tasks"), notes: t("Notes") }[R.v]) + "</b>";
+}
+function topHTML(M) {
+  return "<button class=\"btn burger\" data-act=\"burger\" aria-label=\"" + t("Menu") + "\">" + ico("menu") + "</button><div class=\"crumbs\">" + crumbs(M) + "</div><div class=\"sp\"></div>" +
+    "<div class=\"search\"><input id=\"sq\" type=\"search\" autocomplete=\"off\" placeholder=\"" + esc(t("Search…")) + "\" value=\"" + esc(STATE.search) + "\">" + (STATE.search ? searchHTML(M) : "") + "</div>" +
+    "<div class=\"newwrap\"><button class=\"btn pri\" data-act=\"newmenu\">" + ico("plus") + t("New") + "</button>" +
+    (STATE.menu === "new" ? "<div class=\"menu\">" + [["client", "clients", t("New client")], ["project", "projects", t("New project")], ["task", "tasks", t("New task")], ["note", "notes", t("New note")]].map(function (m) { return "<button data-act=\"new\" data-kind=\"" + m[0] + "\">" + ico(m[1]) + m[2] + "</button>"; }).join("") + "</div>" : "") + "</div>";
+}
+function searchHTML(M) {
+  var q = STATE.search.trim().toLowerCase(), res = [];
+  if (!q) return "";
+  var has = function () { for (var i = 0; i < arguments.length; i++) if (String(arguments[i] || "").toLowerCase().indexOf(q) >= 0) return true; return false; };
+  Object.keys(M.clients).forEach(function (k) { var c = M.clients[k]; if (has(c.name, c.initials)) res.push([t("Client"), c.name, "", "client-" + c.id, "clients"]); });
+  M.projects.forEach(function (r) { if (has(r.p.name, r.p.code)) res.push([t("Project"), r.p.name, r.client ? r.client.name : "", "project-" + r.p.id, "projects"]); });
+  WS.tasks.forEach(function (k) { if (has(k.title, k.details)) res.push([t("Task"), k.title, "", k.projectId ? "project-" + k.projectId : "tasks", "tasks"]); });
+  WS.notes.forEach(function (n) { if (has(n.title, n.body)) res.push([t("Note"), n.title || t("Untitled note"), "", "note-" + n.id, "notes"]); });
+  return "<div class=\"results\">" + (res.length ? res.slice(0, 10).map(function (x) { return "<button data-act=\"go\" data-to=\"" + esc(x[3]) + "\">" + ico(x[4]) + "<span>" + esc(x[1]) + "</span><small>" + esc(x[2] || x[0]) + "</small></button>"; }).join("") : "<div class=\"none\">" + t("No results") + "</div>") + "</div>";
+}
+
+/* ---------------- Dashboard ---------------- */
+function kpiRow(M, rows) {
   var open = rows.filter(function (r) { return r.open; });
-  var clientsWith = {}; rows.forEach(function (r) { clientsWith[r.p.clientId] = 1; });
-  var bad = rows.filter(function (r) { return r.open && r.health === "bad"; }).length, warn = rows.filter(function (r) { return r.open && r.health === "warn"; }).length;
-  var bh = 0, hh = 0; open.forEach(function (r) { if (r.budgetHours) { bh += r.budgetHours; hh += r.hours; } });
-  var monthH = 0; rows.forEach(function (r) { monthH += r.hoursMonth; });
-  var statuses = {}; M.projects.forEach(function (r) { if (r.p.status) statuses[r.p.status] = 1; });
-
-  var h = "<div class=\"kpis\">" +
-    kpi(open.length, t("Open projects"), "") + kpi(Object.keys(clientsWith).length, t("Clients"), "") +
-    kpi(fmt(monthH) + " h", t("Hours this month"), "") + kpi(bh ? Math.round(hh / bh * 100) + "%" : "—", t("Budget used (open projects)"), bh && hh / bh > 1 ? "bad" : hh / bh >= .85 ? "warn" : "") +
-    kpi(bad, t("Projects in trouble"), bad ? "bad" : "") + kpi(warn, t("Projects to watch"), warn ? "warn" : "") + "</div>";
-
-  h += "<div class=\"bar\"><input type=\"search\" id=\"fq\" placeholder=\"" + esc(t("Search project, client, owner…")) + "\" value=\"" + esc(f.q) + "\">" +
-    "<select id=\"fc\"><option value=\"\">" + t("All clients") + "</option>" + (STATE.db.clients || []).filter(function (c) { return f.internal || !c.isInternal; }).sort(byName).map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>" +
-    "<select id=\"fs\"><option value=\"\">" + t("All statuses") + "</option>" + Object.keys(statuses).map(function (s) { return "<option value=\"" + esc(s) + "\"" + (f.status === s ? " selected" : "") + ">" + esc(t(s)) + "</option>"; }).join("") + "</select>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> " + t("Show Done") + "</label>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> " + t("Include internal") + "</label></div>";
-
-  var tabs = [["overview", t("Clients & projects")], ["budget", t("Budget & hours")], ["risk", t("Deadlines & risk")], ["team", t("Team workload")]];
-  h += "<div class=\"tabs\" role=\"tablist\">" + tabs.map(function (t) { return "<button role=\"tab\" data-tab=\"" + t[0] + "\" aria-selected=\"" + (STATE.tab === t[0]) + "\">" + t[1] + "</button>"; }).join("") + "</div>";
-  h += ({ overview: tabOverview, budget: tabBudget, risk: tabRisk, team: tabTeam }[STATE.tab])(M, rows);
-  app.innerHTML = h;
-
-  $("fq").addEventListener("input", function (e) { f.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $("fq"); q.focus(); q.setSelectionRange(pos, pos); });
-  $("fc").addEventListener("change", function (e) { f.client = e.target.value; render(); });
-  $("fs").addEventListener("change", function (e) { f.status = e.target.value; render(); });
-  $("fd").addEventListener("change", function (e) { f.done = e.target.checked; render(); });
-  $("fi").addEventListener("change", function (e) { f.internal = e.target.checked; if (!f.internal) { var c = (STATE.db.clients || []).filter(function (x) { return x.id === f.client; })[0]; if (c && c.isInternal) f.client = ""; } render(); });
-  Array.prototype.forEach.call(app.querySelectorAll("[data-tab]"), function (b) { b.addEventListener("click", function () { STATE.tab = b.getAttribute("data-tab"); render(); }); });
+  var bad = open.filter(function (r) { return r.health === "bad"; }).length, warn = open.filter(function (r) { return r.health === "warn"; }).length;
+  var bh = 0, hh = 0, monthH = 0; open.forEach(function (r) { if (r.budgetHours) { bh += r.budgetHours; hh += r.hours; } }); rows.forEach(function (r) { monthH += r.hoursMonth; });
+  var ot = WS.tasks.filter(function (k) { return k.status !== "done"; }), od = ot.filter(function (k) { return k.due && parseD(k.due) < M.today; }).length;
+  return "<div class=\"kpis\">" + kpi(open.length, t("Open projects")) + kpi(fmt(monthH) + " h", t("Hours this month")) +
+    kpi(bh ? Math.round(hh / bh * 100) + "%" : "—", t("Budget used (open projects)"), bh && hh / bh > 1 ? "bad" : bh && hh / bh >= .85 ? "warn" : "") +
+    kpi(bad, t("Projects in trouble"), bad ? "bad" : "") + kpi(warn, t("Projects to watch"), warn ? "warn" : "") + kpi(ot.length, t("Open tasks")) + (od ? kpi(od, t("Overdue tasks"), "bad") : "") + "</div>";
 }
-function byName(a, b) { return String(a.name).localeCompare(String(b.name)); }
-function kpi(n, l, k) { return "<div class=\"kpi " + k + "\"><div class=\"n\">" + ltr(esc(n)) + "</div><div class=\"l\">" + esc(l) + "</div></div>"; }
-
-function tabOverview(M, rows) {
-  if (!rows.length) return "<div class=\"panel empty\">" + t("No projects match the filters.") + "</div>";
-  var groups = {}; rows.forEach(function (r) { (groups[r.p.clientId] = groups[r.p.clientId] || []).push(r); });
-  var ids = Object.keys(groups).sort(function (a, b) { return String((M.clients[a] || {}).name).localeCompare(String((M.clients[b] || {}).name)); });
-  var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Project") + "</th><th>" + t("Status") + "</th><th>" + t("Owner") + "</th><th>" + t("Ends") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th>" + t("Health") + "</th></tr></thead><tbody>";
-  ids.forEach(function (cid) {
-    var c = M.clients[cid], list = groups[cid].sort(function (a, b) { return String(a.p.name).localeCompare(String(b.p.name)); });
-    var tot = list.reduce(function (s, r) { return s + r.hours; }, 0), o = list.filter(function (r) { return r.open; }).length;
-    h += "<tr class=\"client\"><td colspan=\"7\">" + esc(c ? c.name : t("(no client)")) + "<small>" + t("{0} open · {1} total · {2} h recorded", o, list.length, fmt(tot)) + "</small></td></tr>";
-    list.forEach(function (r) {
-      h += "<tr><td>" + esc(r.p.name) + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td>" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + (r.flags.length ? r.flags.slice(0, 2).map(function (x) { return chip(x.k, x.t); }).join(" ") : chip("ok", t("On track"))) + "</td></tr>";
-    });
-  });
-  return h + "</tbody></table></div><div class=\"note\">" + t("Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.") + "</div>";
+function pgDashboard(M) {
+  var rows = visible(M, { client: "", status: "", q: "", internal: false, done: false });
+  var h = "<div class=\"ph\"><h1 class=\"pt\">" + t("Dashboard") + "</h1></div>";
+  if (!STATE.db && !WS.projects.length && !WS.clients.length) return h + "<div class=\"panel\">" + empty(t("Start by loading WorkDesk data from the sidebar, or add your own clients and projects."), "<br>" + addBtn("new", t("Add client"), "data-kind=\"client\"")) + "</div>";
+  h += kpiRow(M, rows) + tabsBar("dash", [["overview", t("Overview")], ["budget", t("Budget & hours")], ["team", t("Team workload")]], "overview");
+  var tab = curTab("dash", "overview");
+  return h + (tab === "budget" ? tabBudget(M, rows) : tab === "team" ? tabTeam(M, rows) : tabRisk(M, rows));
 }
-
-function tabBudget(M, rows) {
-  var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
-  var wos = M.wos.filter(function (w) { return w.project && ids[w.project.p.id] && (w.budgetHours || w.hours); }).sort(function (a, b) { return burnOf(b) - burnOf(a); });
-  var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Work order") + "</th><th>" + t("Project") + "</th><th>" + t("Basis") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th class=\"num\">" + t("Budget") + "</th><th class=\"num\">" + t("Left") + "</th><th>" + t("Delivered") + "</th></tr></thead><tbody>";
-  wos.forEach(function (w) {
-    var burn = w.budgetHours ? w.hours / w.budgetHours : null;
-    var money = w.basis === "Money" && w.budgetMoney ? "₪" + fmt(w.budgetMoney) : w.budgetHours ? fmt(w.budgetHours) + " h" : "—";
-    h += "<tr><td>" + esc(w.w.code || w.w.id) + "<div class=\"muted\">" + esc(w.w.title || "") + "</div></td><td>" + esc(w.project.p.name) + "<div class=\"muted\">" + esc(w.project.client ? w.project.client.name : "") + "</div></td><td>" + esc(w.basis ? t(w.basis) : "—") + "</td><td>" + meter(burn) + "</td><td class=\"num\">" + ltr(fmt(w.hours)) + "</td><td class=\"num\">" + ltr(money) + "</td><td class=\"num\">" + (w.budgetHours ? ltr(fmt(w.budgetHours - w.hours) + " h") : "—") + "</td><td>" + (w.units ? meter(w.produced / w.units, fmt(w.produced) + "/" + fmt(w.units) + " " + esc(w.unitName)) : "<span class=\"muted\">—</span>") + "</td></tr>";
-  });
-  if (!wos.length) h += "<tr><td colspan=\"8\" class=\"empty\">" + t("No work orders with a budget or recorded hours.") + "</td></tr>";
-  var months = monthlyHours(STATE.db, ids);
-  return h + "</tbody></table></div>" + "<div class=\"card\" style=\"margin-top:14px\"><h3>" + t("Hours per month on these projects") + "</h3>" + barChart(months) + "</div>" +
-    "<div class=\"note\">" + t("Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.") + "</div>";
-}
-function burnOf(w) { return w.budgetHours ? w.hours / w.budgetHours : -1; }
-function monthlyHours(db, ids) {
-  var m = {}, now = todayD(), keys = [];
-  for (var i = 5; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); keys.push(k); m[k] = 0; }
-  (db.entries || []).forEach(function (e) { if ((e.type && e.type !== "Work") || e.status === "rejected" || e.status === "draft" || !ids[e.projectId]) return; var k = String(e.date || "").slice(0, 7); if (k in m) m[k] += entryHours(e); });
-  return keys.map(function (k) { return { k: k, v: m[k] }; });
-}
-function barChart(data) {
-  var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1])), W = 560, H = 130, bw = W / data.length;
-  var s = "<svg viewBox=\"0 0 " + W + " " + (H + 44) + "\" style=\"width:100%;max-width:560px\" role=\"img\" aria-label=\"" + t("Hours per month") + "\" direction=\"ltr\">";
-  data.forEach(function (d, i) {
-    var bh = Math.round(d.v / max * H), x = i * bw + bw * .18;
-    s += "<rect x=\"" + x + "\" y=\"" + (H - bh + 18) + "\" width=\"" + (bw * .64) + "\" height=\"" + bh + "\" rx=\"4\" fill=\"var(--orange)\"/><text x=\"" + (x + bw * .32) + "\" y=\"" + (H - bh + 13) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--ink)\">" + fmt(d.v) + "</text><text x=\"" + (x + bw * .32) + "\" y=\"" + (H + 36) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">" + d.k.slice(2).replace("-", "/") + "</text>";
-  });
-  return s + "</svg>";
-}
-
 function tabRisk(M, rows) {
   var items = [];
   rows.forEach(function (r) { if (r.open) r.flags.forEach(function (f) { items.push({ r: r, f: f }); }); });
@@ -322,19 +524,48 @@ function tabRisk(M, rows) {
   var up = rows.filter(function (r) { return r.open && r.end; }).sort(function (a, b) { return a.end - b.end; }).slice(0, 12);
   var h = "<div class=\"grid2\"><div class=\"card\"><h3>" + t("Needs attention ({0})", items.length) + "</h3>";
   if (!items.length) h += "<div class=\"empty\">" + t("Nothing flagged. Every open project is on track.") + "</div>";
-  items.slice(0, 40).forEach(function (i) { h += "<div class=\"risk\">" + chip(i.f.k, i.f.t) + "<div class=\"t\">" + esc(i.r.p.name) + "<small>" + esc(i.r.client ? i.r.client.name : "") + " · " + esc(userName(M.users, i.r.p.ownerUserId)) + "</small></div></div>"; });
+  items.slice(0, 40).forEach(function (i) { h += "<div class=\"risk\" data-act=\"go\" data-to=\"project-" + esc(i.r.p.id) + "\">" + chip(i.f.k, i.f.t) + "<div class=\"t\">" + esc(i.r.p.name) + "<small>" + esc(i.r.client ? i.r.client.name : "") + " · " + esc(userName(M.users, i.r.p.ownerUserId)) + "</small></div></div>"; });
   h += "</div><div class=\"card\"><h3>" + t("Next end dates") + "</h3>";
   if (!up.length) h += "<div class=\"empty\">" + t("No open project has an end date.") + "</div>";
-  up.forEach(function (r) { var k = r.daysLeft < 0 ? "bad" : r.daysLeft <= 14 ? "warn" : ""; h += "<div class=\"risk\">" + chip(k, r.daysLeft < 0 ? t("{0} d late", -r.daysLeft) : r.daysLeft === 0 ? t("today") : t("in {0} d", r.daysLeft)) + "<div class=\"t\">" + esc(r.p.name) + "<small>" + fmtDate(r.p.endDate) + " · " + esc(r.client ? r.client.name : "") + "</small></div></div>"; });
-  return h + "</div></div><div class=\"note\">" + t("Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days.") + "</div>";
+  up.forEach(function (r) { var k = r.daysLeft < 0 ? "bad" : r.daysLeft <= 14 ? "warn" : ""; h += "<div class=\"risk\" data-act=\"go\" data-to=\"project-" + esc(r.p.id) + "\">" + chip(k, r.daysLeft < 0 ? t("{0} d late", -r.daysLeft) : r.daysLeft === 0 ? t("today") : t("in {0} d", r.daysLeft)) + "<div class=\"t\">" + esc(r.p.name) + "<small>" + fmtDate(r.p.endDate) + " · " + esc(r.client ? r.client.name : "") + "</small></div></div>"; });
+  return h + "</div></div><div class=\"note\">" + t("Flags: past end date; due within 14 days; Blocked or waiting for information; over 85% / 100% of budgeted hours; no time recorded for 14 days; overdue tasks.") + "</div>";
 }
-
+function burnOf(w) { return w.budgetHours ? w.hours / w.budgetHours : -1; }
+function woTable(wos, showProject) {
+  var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Work order") + "</th>" + (showProject ? "<th>" + t("Project") + "</th>" : "") + "<th>" + t("Basis") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th class=\"num\">" + t("Budget") + "</th><th class=\"num\">" + t("Left") + "</th><th>" + t("Delivered") + "</th></tr></thead><tbody>";
+  wos.forEach(function (w) {
+    var burn = w.budgetHours ? w.hours / w.budgetHours : null;
+    var money = w.basis === "Money" && w.budgetMoney ? "₪" + fmt(w.budgetMoney) : w.budgetHours ? fmt(w.budgetHours) + " h" : "—";
+    h += "<tr><td>" + esc(w.w.code || w.w.id) + "<div class=\"muted\">" + esc(w.w.title || "") + "</div></td>" + (showProject ? "<td>" + esc(w.project.p.name) + "<div class=\"muted\">" + esc(w.project.client ? w.project.client.name : "") + "</div></td>" : "") +
+      "<td>" + esc(w.basis ? t(w.basis) : "—") + "</td><td>" + meter(burn) + "</td><td class=\"num\">" + ltr(fmt(w.hours)) + "</td><td class=\"num\">" + ltr(money) + "</td><td class=\"num\">" + (w.budgetHours ? ltr(fmt(w.budgetHours - w.hours) + " h") : "—") + "</td><td>" + (w.units ? meter(w.produced / w.units, fmt(w.produced) + "/" + fmt(w.units) + " " + esc(w.unitName)) : "<span class=\"muted\">—</span>") + "</td></tr>";
+  });
+  if (!wos.length) h += "<tr><td colspan=\"8\" class=\"empty\">" + t("No work orders with a budget or recorded hours.") + "</td></tr>";
+  return h + "</tbody></table></div>";
+}
+function tabBudget(M, rows) {
+  var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
+  var wos = M.wos.filter(function (w) { return w.project && ids[w.project.p.id] && (w.budgetHours || w.hours); }).sort(function (a, b) { return burnOf(b) - burnOf(a); });
+  return woTable(wos, true) + "<div class=\"card\" style=\"margin-top:14px\"><h3>" + t("Hours per month on these projects") + "</h3>" + barChart(monthlyHours(ids)) + "</div><div class=\"note\">" + t("Negative “Left” means the work order has used more hours than its budget. A money budget is shown in ₪; the burn bar still compares hours.") + "</div>";
+}
+function monthlyHours(ids) {
+  var m = {}, now = todayD(), keys = [];
+  for (var i = 5; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); keys.push(k); m[k] = 0; }
+  ((STATE.db || {}).entries || []).forEach(function (e) { if ((e.type && e.type !== "Work") || e.status === "rejected" || e.status === "draft" || !ids[e.projectId]) return; var k = String(e.date || "").slice(0, 7); if (k in m) m[k] += entryHours(e); });
+  return keys.map(function (k) { return { k: k, v: m[k] }; });
+}
+function barChart(data) {
+  var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1])), W = 560, H = 130, bw = W / data.length;
+  var s = "<svg viewBox=\"0 0 " + W + " " + (H + 44) + "\" style=\"width:100%;max-width:560px\" role=\"img\" aria-label=\"" + t("Hours per month") + "\" direction=\"ltr\">";
+  data.forEach(function (d, i) {
+    var bh = Math.round(d.v / max * H), x = i * bw + bw * .18;
+    s += "<rect x=\"" + x + "\" y=\"" + (H - bh + 18) + "\" width=\"" + (bw * .64) + "\" height=\"" + bh + "\" rx=\"4\" fill=\"var(--leaf)\"/><text x=\"" + (x + bw * .32) + "\" y=\"" + (H - bh + 13) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--ink)\">" + fmt(d.v) + "</text><text x=\"" + (x + bw * .32) + "\" y=\"" + (H + 36) + "\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">" + d.k.slice(2).replace("-", "/") + "</text>";
+  });
+  return s + "</svg>";
+}
 function tabTeam(M, rows) {
   var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
-  var list = Object.keys(M.people).map(function (u) { return M.people[u]; }).filter(function (p) { return Object.keys(p.projects).some(function (id) { return ids[id]; }); })
-    .sort(function (a, b) { return b.hours30 - a.hours30; });
-  var weekly = +(STATE.db.settings && STATE.db.settings.weeklyHours) || 42;
-  var cap = weekly * 30 / 7;
+  var list = Object.keys(M.people).map(function (u) { return M.people[u]; }).filter(function (p) { return Object.keys(p.projects).some(function (id) { return ids[id]; }); }).sort(function (a, b) { return b.hours30 - a.hours30; });
+  var weekly = +((STATE.db || {}).settings || {}).weeklyHours || 42, cap = weekly * 30 / 7;
   var h = "<div class=\"panel\"><table><thead><tr><th>" + t("Person") + "</th><th class=\"num\">" + t("Projects") + "</th><th>" + t("Last 30 days") + "</th><th class=\"num\">" + t("This month") + "</th><th>" + t("Allowance used") + "</th></tr></thead><tbody>";
   list.forEach(function (p) {
     var n = Object.keys(p.projects).filter(function (id) { return ids[id]; }).length, u = M.users[p.id];
@@ -345,36 +576,348 @@ function tabTeam(M, rows) {
   return h + "</tbody></table></div><div class=\"note\">" + t("“Last 30 days” compares the hours with a full load of {0} h a week. Allowance used = hours on the work orders a person is assigned to, against the allowance hours granted.", weekly) + "</div>";
 }
 
-/* ---------------- data sources ---------------- */
+/* ---------------- Clients ---------------- */
+function pgClients(M) {
+  var list = Object.keys(M.clients).map(function (k) { return M.clients[k]; }).filter(function (c) { return !c.isInternal; }).sort(byName);
+  var h = "<div class=\"ph\"><h1 class=\"pt\">" + t("Clients") + "</h1><div class=\"sp\"></div>" + addBtn("new", t("Add client"), "data-kind=\"client\"") + "</div>";
+  if (!list.length) return h + "<div class=\"panel\">" + empty(t("No clients yet. Load WorkDesk data, or add a client of your own.")) + "</div>";
+  h += "<div class=\"cards\">";
+  list.forEach(function (c) {
+    var s = clientStats(M, c.id);
+    h += "<div class=\"card link\" data-act=\"go\" data-to=\"client-" + esc(c.id) + "\"><div class=\"top2\"><div class=\"badge sm\">" + esc(c.initials || initials(c.name)) + "</div><div class=\"t\"><b>" + esc(c.name) + "</b><span class=\"muted\">" + esc(c.contactName || "") + "</span></div>" + (c.local ? "<span class=\"sp\"></span>" + chip("info", t("Local")) : "") + "</div>" +
+      "<div class=\"stats\"><span><b>" + s.open + "</b> " + t("Open") + "</span><span><b>" + ltr(fmt(s.hours)) + "</b> h</span>" + (s.tasks ? "<span><b>" + s.tasks + "</b> " + t("Tasks") + "</span>" : "") + "</div>" +
+      meter(s.burn) + "<div style=\"margin-top:8px\">" + (s.bad ? chip("bad", t("Projects in trouble") + " " + s.bad) + " " : "") + (s.warn ? chip("warn", t("Projects to watch") + " " + s.warn) : "") + (!s.bad && !s.warn && s.open ? chip("ok", t("On track")) : "") + "</div></div>";
+  });
+  return h + "</div>";
+}
+
+/* ---------------- Projects ---------------- */
+function filterBar(M) {
+  var f = STATE.flt, statuses = {}; M.projects.forEach(function (r) { if (r.p.status) statuses[r.p.status] = 1; });
+  return "<div class=\"bar\"><input type=\"search\" id=\"fq\" placeholder=\"" + esc(t("Search project, client, owner…")) + "\" value=\"" + esc(f.q) + "\">" +
+    "<select id=\"fc\"><option value=\"\">" + t("All clients") + "</option>" + Object.keys(M.clients).map(function (k) { return M.clients[k]; }).filter(function (c) { return f.internal || !c.isInternal; }).sort(byName).map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>" +
+    "<select id=\"fs\"><option value=\"\">" + t("All statuses") + "</option>" + Object.keys(statuses).map(function (s) { return "<option value=\"" + esc(s) + "\"" + (f.status === s ? " selected" : "") + ">" + esc(t(s)) + "</option>"; }).join("") + "</select>" +
+    "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> " + t("Show Done") + "</label><label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> " + t("Include internal") + "</label></div>";
+}
+function projectRow(M, r, withClient) {
+  return "<tr data-act=\"go\" data-to=\"project-" + esc(r.p.id) + "\"><td><span class=\"nm\">" + esc(r.p.name) + "</span>" + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + (r.p.local ? " " + chip("info", t("Local")) : "") + (withClient ? "<div class=\"muted\">" + esc(r.client ? r.client.name : "") + "</div>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td>" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + healthChips(r, 2) + "</td></tr>";
+}
+function PHEAD() { return "<th>" + t("Project") + "</th><th>" + t("Status") + "</th><th>" + t("Owner") + "</th><th>" + t("Ends") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th>" + t("Health") + "</th>"; }
+function pgProjects(M) {
+  var rows = visible(M, STATE.flt), h = "<div class=\"ph\"><h1 class=\"pt\">" + t("Projects") + "</h1><div class=\"sp\"></div>" + addBtn("new", t("Add project"), "data-kind=\"project\"") + "</div>" + filterBar(M);
+  if (!rows.length) return h + "<div class=\"panel\">" + empty(t("No projects match the filters.")) + "</div>";
+  var groups = {}; rows.forEach(function (r) { (groups[r.p.clientId] = groups[r.p.clientId] || []).push(r); });
+  var ids = Object.keys(groups).sort(function (a, b) { return String((M.clients[a] || {}).name).localeCompare(String((M.clients[b] || {}).name)); });
+  h += "<div class=\"panel\"><table><thead><tr>" + PHEAD() + "</tr></thead><tbody>";
+  ids.forEach(function (cid) {
+    var c = M.clients[cid], list = groups[cid].sort(function (a, b) { return String(a.p.name).localeCompare(String(b.p.name)); });
+    var tot = list.reduce(function (s, r) { return s + r.hours; }, 0), o = list.filter(function (r) { return r.open; }).length;
+    h += "<tr class=\"client\"><td colspan=\"7\">" + esc(c ? c.name : t("(no client)")) + "<small>" + t("{0} open · {1} total · {2} h recorded", o, list.length, fmt(tot)) + "</small></td></tr>";
+    list.forEach(function (r) { h += projectRow(M, r); });
+  });
+  return h + "</tbody></table></div><div class=\"note\">" + t("Hours are Work entries not rejected or draft. Budget used = hours recorded ÷ budgeted hours.") + "</div>";
+}
+
+/* ---------------- one client ---------------- */
+function pgClient(M) {
+  var c = M.clients[STATE.route.id];
+  if (!c) return notFound();
+  var s = clientStats(M, c.id), tasks = WS.tasks.filter(function (k) { return taskClientId(M, k) === c.id; }), notes = WS.notes.filter(function (n) { return taskClientId(M, n) === c.id; });
+  var h = "<div class=\"ph\"><div class=\"badge\">" + esc(c.initials || initials(c.name)) + "</div><div><h1 class=\"pt\">" + esc(c.name) + "</h1><div class=\"sub\">" + esc([c.contactName, c.contactEmail].filter(Boolean).join(" · ")) + "</div></div>" + (c.local ? chip("info", t("Local")) : "") + "<div class=\"sp\"></div>" +
+    (c.local ? "<button class=\"btn sm\" data-act=\"editClient\" data-id=\"" + esc(c.id) + "\">" + ico("edit") + t("Edit") + "</button><button class=\"btn sm bad\" data-act=\"delClient\" data-id=\"" + esc(c.id) + "\">" + ico("trash") + t("Delete") + "</button>" : "") + "</div>";
+  h += "<div class=\"kpis\">" + kpi(s.open, t("Open projects")) + kpi(fmt(s.hours) + " h", t("Hours")) + kpi(s.burn != null ? Math.round(s.burn * 100) + "%" : "—", t("Budget used"), s.burn > 1 ? "bad" : s.burn >= .85 ? "warn" : "") + kpi(s.bad + s.warn, t("Projects to watch"), s.bad ? "bad" : s.warn ? "warn" : "") + kpi(s.tasks, t("Open tasks")) + "</div>";
+  h += tabsBar("client", [["projects", t("Projects"), s.projects.length], ["tasks", t("Tasks"), tasks.length], ["notes", t("Notes"), notes.length], ["details", t("Details")]], "projects");
+  var tab = curTab("client", "projects");
+  if (tab === "projects") {
+    h += "<div class=\"tools\">" + addBtn("new", t("Add project"), "data-kind=\"project\" data-client=\"" + esc(c.id) + "\"") + "</div>";
+    h += s.projects.length ? "<div class=\"panel\"><table><thead><tr>" + PHEAD() + "</tr></thead><tbody>" + s.projects.sort(function (a, b) { return String(a.p.name).localeCompare(String(b.p.name)); }).map(function (r) { return projectRow(M, r); }).join("") + "</tbody></table></div>" : "<div class=\"panel\">" + empty(t("No projects yet.")) + "</div>";
+  } else if (tab === "tasks") {
+    h += "<div class=\"tools\">" + addBtn("new", t("Add task"), "data-kind=\"task\" data-client=\"" + esc(c.id) + "\"") + "</div>" + taskTable(M, tasks);
+  } else if (tab === "notes") {
+    h += "<div class=\"tools\">" + addBtn("new", t("New note"), "data-kind=\"note\" data-client=\"" + esc(c.id) + "\"") + "<span class=\"muted\">" + t("Showing everything linked to this client.") + "</span></div>" + noteCards(M, notes);
+  } else {
+    var rows = [[t("Contact name"), c.contactName], [t("Email"), c.contactEmail], [t("Phone"), c.phone || c.contactPhone], [t("Description"), c.notes]];
+    h += "<div class=\"card\"><dl class=\"dl\">" + rows.map(function (r) { return "<dt>" + r[0] + "</dt><dd>" + (esc(r[1]) || "—") + "</dd>"; }).join("") + "</dl></div><div class=\"note\">" + (c.local ? t("Added here (kept in this browser)") : t("Managed in WorkDesk — read only here.")) + "</div>";
+  }
+  return h;
+}
+function notFound() { return "<div class=\"panel\">" + empty(t("That client or project isn't in the loaded data."), "<br><button class=\"btn\" data-act=\"go\" data-to=\"dashboard\">" + t("Back to the dashboard") + "</button>") + "</div>"; }
+
+/* ---------------- one project ---------------- */
+function pgProject(M) {
+  var r = M.P[STATE.route.id];
+  if (!r) return notFound();
+  var p = r.p, tasks = WS.tasks.filter(function (k) { return k.projectId === p.id; }), notes = WS.notes.filter(function (n) { return n.projectId === p.id; });
+  var h = "<div class=\"ph\"><div class=\"badge\">" + esc(r.client ? (r.client.initials || initials(r.client.name)) : "?") + "</div><div><h1 class=\"pt\">" + esc(p.name) + "</h1><div class=\"sub\">" + (r.client ? "<a data-act=\"go\" data-to=\"client-" + esc(r.client.id) + "\" style=\"cursor:pointer\">" + esc(r.client.name) + "</a>" : "") + (p.code ? " · " + esc(p.code) : "") + "</div></div>" + statusChip(p.status) + (p.local ? chip("info", t("Local")) : "") + "<div class=\"sp\"></div>" +
+    (p.local ? "<button class=\"btn sm\" data-act=\"editProject\" data-id=\"" + esc(p.id) + "\">" + ico("edit") + t("Edit") + "</button><button class=\"btn sm bad\" data-act=\"delProject\" data-id=\"" + esc(p.id) + "\">" + ico("trash") + t("Delete") + "</button>" : "") + "</div>";
+  var openT = r.tasks.todo + r.tasks.doing;
+  h += "<div class=\"kpis\">" + kpi(r.budgetHours ? fmt(r.hours) + " / " + fmt(r.budgetHours) + " h" : fmt(r.hours) + " h", t("Hours"), r.burn > 1 ? "bad" : r.burn >= .85 ? "warn" : "") +
+    kpi(r.daysLeft == null ? "—" : r.daysLeft < 0 ? t("{0} d late", -r.daysLeft) : r.daysLeft === 0 ? t("today") : t("in {0} d", r.daysLeft), t("Ends"), r.daysLeft != null && r.daysLeft < 0 && r.open ? "bad" : r.daysLeft != null && r.daysLeft <= 14 && r.open ? "warn" : "") +
+    kpi(openT, t("Open tasks"), r.tasks.overdue ? "warn" : "") + kpi(notes.length, t("Notes")) + "</div>";
+  h += tabsBar("project", [["overview", t("Overview")], ["tasks", t("Tasks"), tasks.length], ["notes", t("Notes"), notes.length], ["budget", t("Budget & hours")], ["team", t("Team")]], "overview");
+  var tab = curTab("project", "overview");
+  if (tab === "overview") {
+    h += "<div class=\"grid2\"><div class=\"card\"><h3>" + t("Details") + "</h3><dl class=\"dl\"><dt>" + t("Status") + "</dt><dd>" + statusChip(p.status) + "</dd><dt>" + t("Owner") + "</dt><dd>" + esc(userName(M.users, p.ownerUserId)) + "</dd><dt>" + t("Starts") + "</dt><dd>" + fmtDate(p.startDate) + "</dd><dt>" + t("Ends") + "</dt><dd>" + fmtDate(p.endDate) + "</dd><dt>" + t("Budget used") + "</dt><dd>" + meter(r.burn) + "</dd>" + (p.description ? "<dt>" + t("Description") + "</dt><dd>" + esc(p.description) + "</dd>" : "") + "</dl></div>" +
+      "<div class=\"card\"><h3>" + t("Health") + "</h3>" + (r.flags.length ? r.flags.map(function (f) { return "<div style=\"margin-bottom:6px\">" + chip(f.k, f.t) + "</div>"; }).join("") : chip("ok", t("On track"))) + "</div></div>" +
+      (r.wos.length ? "<h3 style=\"margin:18px 0 8px\">" + t("Work orders") + "</h3>" + woTable(r.wos.slice().sort(function (a, b) { return burnOf(b) - burnOf(a); }), false) : "") + (p.local ? "" : "<div class=\"note\">" + t("Managed in WorkDesk — read only here.") + "</div>");
+  } else if (tab === "tasks") {
+    h += "<div class=\"tools\">" + addBtn("new", t("Add task"), "data-kind=\"task\" data-project=\"" + esc(p.id) + "\"") + "</div>" + board(M, tasks) + "<div class=\"note\">" + t("Tasks and notes you add are kept in this browser (see Export / import).") + "</div>";
+  } else if (tab === "notes") {
+    h += "<div class=\"tools\">" + addBtn("new", t("New note"), "data-kind=\"note\" data-project=\"" + esc(p.id) + "\"") + "</div>" + noteCards(M, notes);
+  } else if (tab === "budget") {
+    var ids = {}; ids[p.id] = 1;
+    h += woTable(r.wos.filter(function (w) { return w.budgetHours || w.hours; }), false) + "<div class=\"card\" style=\"margin-top:14px\"><h3>" + t("Hours per month") + "</h3>" + barChart(monthlyHours(ids)) + "</div>";
+  } else {
+    var ppl = Object.keys(r.people).sort(function (a, b) { return r.people[b] - r.people[a]; });
+    h += "<div class=\"panel\"><table><thead><tr><th>" + t("Person") + "</th><th class=\"num\">" + t("Hours") + "</th></tr></thead><tbody>" + (ppl.length ? ppl.map(function (u) { return "<tr><td>" + esc(userName(M.users, u)) + "</td><td class=\"num\">" + ltr(fmt(r.people[u]) + " h") + "</td></tr>"; }).join("") : "<tr><td colspan=\"2\" class=\"empty\">" + t("No assignments or time on these projects.") + "</td></tr>") + "</tbody></table></div>";
+  }
+  return h;
+}
+
+/* ---------------- tasks ---------------- */
+var TASK_ST = [["todo", "To do"], ["doing", "In progress"], ["done", "Done"]];
+function taskStLabel(s) { return t((TASK_ST.filter(function (x) { return x[0] === (s || "todo"); })[0] || TASK_ST[0])[1]); }
+function linkLabel(M, k) {
+  if (k.projectId && M.P[k.projectId]) { var r = M.P[k.projectId]; return (r.client ? r.client.name + " › " : "") + r.p.name; }
+  if (k.clientId && M.clients[k.clientId]) return M.clients[k.clientId].name;
+  return "";
+}
+function dueChip(M, k) {
+  if (!k.due) return "";
+  var d = parseD(k.due), over = k.status !== "done" && d < M.today;
+  return chip(over ? "bad" : "", (over ? t("Overdue") + " · " : "") + fmtDate(k.due));
+}
+function board(M, tasks) {
+  return "<div class=\"board\">" + TASK_ST.map(function (st, i) {
+    var list = tasks.filter(function (k) { return (k.status || "todo") === st[0]; });
+    return "<div class=\"col\"><h4><span>" + t(st[1]) + "</span><span>" + list.length + "</span></h4>" + list.map(function (k) {
+      return "<div class=\"tk " + (st[0] === "done" ? "done" : "") + "\" data-act=\"editTask\" data-id=\"" + esc(k.id) + "\"><div class=\"tt\">" + esc(k.title) + "</div><div class=\"tm\">" + dueChip(M, k) + (k.assigneeId ? "<span class=\"av\" title=\"" + esc(userName(M.users, k.assigneeId)) + "\">" + esc(initials(userName(M.users, k.assigneeId))) + "</span>" : "") +
+        "<span class=\"mv\">" + (i > 0 ? "<button data-act=\"moveTask\" data-id=\"" + esc(k.id) + "\" data-d=\"-1\" title=\"" + t("Move left") + "\">" + ico("left") + "</button>" : "") + (i < 2 ? "<button data-act=\"moveTask\" data-id=\"" + esc(k.id) + "\" data-d=\"1\" title=\"" + t("Move right") + "\">" + ico("right") + "</button>" : "") + "</span></div></div>";
+    }).join("") + "</div>";
+  }).join("") + "</div>";
+}
+function taskTable(M, tasks) {
+  if (!tasks.length) return "<div class=\"panel\">" + empty(t("No tasks yet.")) + "</div>";
+  tasks = tasks.slice().sort(function (a, b) { return (a.status === "done") - (b.status === "done") || String(a.due || "9").localeCompare(String(b.due || "9")); });
+  return "<div class=\"panel\"><table><thead><tr><th>" + t("Task") + "</th><th>" + t("Linked to") + "</th><th>" + t("Status") + "</th><th>" + t("Due") + "</th><th>" + t("Assigned to") + "</th></tr></thead><tbody>" + tasks.map(function (k) {
+    return "<tr data-act=\"editTask\" data-id=\"" + esc(k.id) + "\"><td class=\"nm\" style=\"" + (k.status === "done" ? "text-decoration:line-through;color:var(--muted)" : "") + "\">" + esc(k.title) + "</td><td class=\"muted\">" + esc(linkLabel(M, k) || "—") + "</td><td>" + chip(k.status === "done" ? "ok" : k.status === "doing" ? "info" : "", taskStLabel(k.status)) + "</td><td>" + (dueChip(M, k) || "<span class=\"muted\">—</span>") + "</td><td>" + esc(k.assigneeId ? userName(M.users, k.assigneeId) : "—") + "</td></tr>";
+  }).join("") + "</tbody></table></div>";
+}
+function pgTasks(M) {
+  var f = STATE.tflt, q = f.q.trim().toLowerCase();
+  var list = WS.tasks.filter(function (k) { return (!f.status || (k.status || "todo") === f.status) && (!f.client || taskClientId(M, k) === f.client) && (!q || (k.title + " " + (k.details || "") + " " + linkLabel(M, k)).toLowerCase().indexOf(q) >= 0); });
+  var clients = Object.keys(M.clients).map(function (k) { return M.clients[k]; }).sort(byName);
+  return "<div class=\"ph\"><h1 class=\"pt\">" + t("Tasks") + "</h1><div class=\"sp\"></div>" + addBtn("new", t("Add task"), "data-kind=\"task\"") + "</div>" +
+    "<div class=\"bar\"><input type=\"search\" id=\"tq\" placeholder=\"" + esc(t("Search tasks…")) + "\" value=\"" + esc(f.q) + "\"><select id=\"tstat\"><option value=\"\">" + t("All statuses") + "</option>" + TASK_ST.map(function (s) { return "<option value=\"" + s[0] + "\"" + (f.status === s[0] ? " selected" : "") + ">" + t(s[1]) + "</option>"; }).join("") + "</select>" +
+    "<select id=\"tcl\"><option value=\"\">" + t("All clients") + "</option>" + clients.map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select></div>" +
+    taskTable(M, list) + "<div class=\"note\">" + t("Tasks and notes you add are kept in this browser (see Export / import).") + "</div>";
+}
+
+/* ---------------- notes ---------------- */
+function excerpt(b) { return String(b || "").replace(/\s+/g, " ").trim().slice(0, 140); }
+function noteLinks(M, n) { var l = linkLabel(M, n); return l ? "<span class=\"chip info\">" + esc(l) + "</span>" : ""; }
+function byPinned(a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.updatedAt).localeCompare(String(a.updatedAt)); }
+function noteCards(M, notes) {
+  if (!notes.length) return "<div class=\"panel\">" + empty(t("No notes yet.")) + "</div>";
+  return "<div class=\"cards\">" + notes.slice().sort(byPinned).map(function (n) { return "<div class=\"ncard\" data-act=\"go\" data-to=\"note-" + esc(n.id) + "\"><b>" + (n.pinned ? ico("pin") : "") + esc(n.title || t("Untitled note")) + "</b><p>" + esc(n.body) + "</p><small>" + noteLinks(M, n) + " " + t("Updated {0}", fmtDate(String(n.updatedAt).slice(0, 10))) + "</small></div>"; }).join("") + "</div>";
+}
+function linkOptions(M, sel) {
+  var o = "<option value=\"\">" + esc(t("(nothing)")) + "</option>";
+  Object.keys(M.clients).map(function (k) { return M.clients[k]; }).sort(byName).forEach(function (c) {
+    o += "<option value=\"c:" + esc(c.id) + "\"" + (sel === "c:" + c.id ? " selected" : "") + ">" + esc(c.name) + "</option>";
+    M.projects.filter(function (r) { return r.p.clientId === c.id; }).sort(function (a, b) { return String(a.p.name).localeCompare(String(b.p.name)); }).forEach(function (r) { o += "<option value=\"p:" + esc(r.p.id) + "\"" + (sel === "p:" + r.p.id ? " selected" : "") + ">&nbsp;&nbsp;› " + esc(r.p.name) + "</option>"; });
+  });
+  return o;
+}
+function linkVal(k) { return k.projectId ? "p:" + k.projectId : k.clientId ? "c:" + k.clientId : ""; }
+function applyLink(o, v) { o.projectId = v.indexOf("p:") === 0 ? v.slice(2) : ""; o.clientId = v.indexOf("c:") === 0 ? v.slice(2) : ""; }
+function sortedNotes() { var q = STATE.nq.trim().toLowerCase(); return WS.notes.filter(function (n) { return !q || ((n.title || "") + " " + (n.body || "")).toLowerCase().indexOf(q) >= 0; }).sort(byPinned); }
+function noteListHTML(M) {
+  var list = sortedNotes();
+  return list.length ? list.map(function (n) { return "<button class=\"ni " + (n.id === STATE.noteSel ? "on" : "") + "\" data-act=\"go\" data-to=\"note-" + esc(n.id) + "\"><b>" + (n.pinned ? ico("pin") : "") + "<span class=\"tl\">" + esc(n.title || t("Untitled note")) + "</span></b><div class=\"ex\">" + esc(excerpt(n.body)) + "</div>" + (linkLabel(M, n) ? "<div class=\"lk\">" + noteLinks(M, n) + "</div>" : "") + "</button>"; }).join("") : "<div class=\"empty\">" + t("No notes yet.") + "</div>";
+}
+function pgNotes(M) {
+  var list = sortedNotes();
+  if (!WS.notes.some(function (n) { return n.id === STATE.noteSel; })) STATE.noteSel = list[0] ? list[0].id : "";
+  var n = WS.notes.filter(function (x) { return x.id === STATE.noteSel; })[0];
+  var h = "<div class=\"ph\"><h1 class=\"pt\">" + t("Notes") + "</h1><div class=\"sp\"></div>" + addBtn("new", t("New note"), "data-kind=\"note\"") + "</div><div class=\"notes\"><div class=\"nlist\"><div class=\"hd\"><input type=\"search\" id=\"nq\" placeholder=\"" + esc(t("Search notes…")) + "\" value=\"" + esc(STATE.nq) + "\"></div><div class=\"nitems\" id=\"nitems\">" + noteListHTML(M) + "</div></div>";
+  if (!n) return h + "<div class=\"editor\">" + empty(t("No notes yet."), "<br>" + addBtn("new", t("New note"), "data-kind=\"note\"")) + "</div></div>";
+  return h + "<div class=\"editor\"><input class=\"ti\" id=\"n_title\" value=\"" + esc(n.title) + "\" placeholder=\"" + esc(t("Untitled")) + "\"><div class=\"meta\"><span>" + t("Linked to") + "</span><select id=\"n_link\">" + linkOptions(M, linkVal(n)) + "</select>" +
+    "<button class=\"btn sm\" data-act=\"notePin\" data-id=\"" + esc(n.id) + "\">" + ico("pin") + (n.pinned ? t("Unpin") : t("Pin")) + "</button><button class=\"btn sm bad\" data-act=\"noteDel\" data-id=\"" + esc(n.id) + "\">" + ico("trash") + t("Delete") + "</button><span class=\"sp\"></span><span>" + t("Updated {0}", fmtDate(String(n.updatedAt).slice(0, 10))) + "</span></div>" +
+    "<textarea id=\"n_body\" placeholder=\"" + esc(t("Write here…")) + "\">" + esc(n.body) + "</textarea><div class=\"note\" style=\"margin:0\">" + t("Tasks and notes you add are kept in this browser (see Export / import).") + "</div></div></div>";
+}
+
+/* ============================ forms (one reusable dialog) ============================ */
+function fieldHTML(f) {
+  var v = f.value == null ? "" : f.value, id = "f_" + f.k, inner;
+  if (f.type === "select") inner = "<select id=\"" + id + "\">" + (f.html || f.options.map(function (o) { return "<option value=\"" + esc(o[0]) + "\"" + (String(v) === String(o[0]) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("")) + "</select>";
+  else if (f.type === "textarea") inner = "<textarea id=\"" + id + "\">" + esc(v) + "</textarea>";
+  else inner = "<input id=\"" + id + "\" type=\"" + (f.type || "text") + "\" value=\"" + esc(v) + "\">";
+  return "<div class=\"fld\"><label for=\"" + id + "\">" + esc(f.label) + "</label>" + inner + "</div>";
+}
+var FORM = null;
+function openForm(o) {
+  FORM = o; $("frmT").textContent = o.title; $("frmE").textContent = ""; $("frmOk").style.display = "";
+  var html = o.message ? "<p class=\"muted\" style=\"margin:0\">" + esc(o.message) + "</p>" : "", fs = o.fields || [];
+  for (var i = 0; i < fs.length; i++) {
+    if (fs[i].pair && fs[i + 1]) { html += "<div class=\"frow\">" + fieldHTML(fs[i]) + fieldHTML(fs[i + 1]) + "</div>"; i++; } else html += fieldHTML(fs[i]);
+  }
+  $("frmB").innerHTML = html; $("frmC").textContent = t("Cancel"); $("frmOk").textContent = o.ok || t("Save"); $("frmOk").className = "btn " + (o.danger ? "bad" : "pri");
+  var old = $("frmDel"); if (old) old.remove();
+  if (o.onDelete) { var b = document.createElement("button"); b.type = "button"; b.id = "frmDel"; b.className = "btn bad"; b.textContent = t("Delete"); b.style.marginInlineEnd = "auto"; b.onclick = function () { FORM = null; $("frm").close(); o.onDelete(); saveWS(); render(); }; $("frm").querySelector(".row").insertBefore(b, $("frmC")); }
+  $("frm").showModal(); var first = $("frmB").querySelector("input,select,textarea"); if (first && !o.message) first.focus();
+}
+$("frmC").addEventListener("click", function () { $("frm").close(); });
+$("frmF").addEventListener("submit", function (e) {
+  e.preventDefault(); if (!FORM) return;
+  var vals = {}, bad = false;
+  (FORM.fields || []).forEach(function (f) { var el = $("f_" + f.k); vals[f.k] = el ? el.value.trim() : ""; if (f.required && !vals[f.k]) bad = true; });
+  if (bad) { $("frmE").textContent = t("Required"); return; }
+  var cb = FORM.onSave; FORM = null; $("frm").close(); cb(vals); saveWS(); var R = STATE.route; go(R.v + (R.id ? "-" + R.id : ""));
+});
+
+function userOptions() { var M = STATE.M; return [["", t("(nobody)")]].concat(Object.keys(M.users).map(function (k) { return M.users[k]; }).filter(function (u) { return u.isActive !== false; }).sort(function (a, b) { return String(userName(M.users, a.id)).localeCompare(String(userName(M.users, b.id))); }).map(function (u) { return [u.id, userName(M.users, u.id)]; })); }
+function clientForm(c) {
+  var isNew = !c; c = c || {};
+  openForm({ title: isNew ? t("New client") : t("Edit"), fields: [
+    { k: "name", label: t("Name"), value: c.name, required: true }, { k: "initials", label: t("Initials"), value: c.initials, pair: true }, { k: "contactName", label: t("Contact name"), value: c.contactName },
+    { k: "contactEmail", label: t("Contact email"), value: c.contactEmail, pair: true }, { k: "phone", label: t("Phone"), value: c.phone }, { k: "notes", label: t("Description"), type: "textarea", value: c.notes }],
+    onSave: function (v) { var o = isNew ? { id: uid() } : c; Object.assign(o, v); o.initials = (v.initials || initials(v.name)).slice(0, 4).toUpperCase(); if (isNew) { WS.clients.push(o); STATE.route = { v: "client", id: o.id }; STATE.tabs.client = "projects"; } } });
+}
+function projectForm(p, clientId) {
+  var isNew = !p, M = STATE.M; p = p || { clientId: clientId || "", status: "Active" };
+  var clients = Object.keys(M.clients).map(function (k) { return M.clients[k]; }).filter(function (c) { return !c.isInternal || c.id === p.clientId; }).sort(byName);
+  openForm({ title: isNew ? t("New project") : t("Edit"), fields: [
+    { k: "name", label: t("Name"), value: p.name, required: true }, { k: "clientId", label: t("Client (required)"), type: "select", value: p.clientId, required: true, options: [["", "—"]].concat(clients.map(function (c) { return [c.id, c.name]; })) },
+    { k: "status", label: t("Status"), type: "select", value: p.status, options: PROJECT_STATUSES.map(function (s) { return [s, t(s)]; }), pair: true }, { k: "ownerUserId", label: t("Owner"), type: "select", value: p.ownerUserId, options: userOptions() },
+    { k: "startDate", label: t("Start date"), type: "date", value: p.startDate, pair: true }, { k: "endDate", label: t("End date"), type: "date", value: p.endDate }, { k: "description", label: t("Description"), type: "textarea", value: p.description }],
+    onSave: function (v) { var o = isNew ? { id: uid() } : p; Object.assign(o, v); if (isNew) { WS.projects.push(o); STATE.route = { v: "project", id: o.id }; STATE.tabs.project = "overview"; } } });
+}
+function taskForm(k, pre) {
+  var isNew = !k, M = STATE.M; k = k || Object.assign({ status: "todo" }, pre || {});
+  openForm({ title: isNew ? t("New task") : t("Task"), ok: isNew ? t("Add") : t("Save"), fields: [
+    { k: "title", label: t("Title"), value: k.title, required: true }, { k: "link", label: t("Linked to"), type: "select", html: linkOptions(M, linkVal(k)) },
+    { k: "status", label: t("Status"), type: "select", value: k.status, options: TASK_ST.map(function (s) { return [s[0], t(s[1])]; }), pair: true }, { k: "due", label: t("Due date"), type: "date", value: k.due },
+    { k: "assigneeId", label: t("Assigned to"), type: "select", value: k.assigneeId, options: userOptions() }, { k: "details", label: t("Notes / details"), type: "textarea", value: k.details }],
+    onDelete: isNew ? null : function () { WS.tasks = WS.tasks.filter(function (x) { return x.id !== k.id; }); },
+    onSave: function (v) { var o = isNew ? { id: uid(), createdAt: new Date().toISOString() } : k; o.title = v.title; o.status = v.status; o.due = v.due; o.assigneeId = v.assigneeId; o.details = v.details; applyLink(o, v.link); if (isNew) WS.tasks.push(o); } });
+}
+function confirmDel(name, msg, fn) { openForm({ title: t("Delete “{0}”?", name), message: msg || t("This can't be undone."), ok: t("Delete"), danger: true, fields: [], onSave: fn }); }
+function newNote(pre) {
+  var now = new Date().toISOString(), n = Object.assign({ id: uid(), title: "", body: "", pinned: false, createdAt: now, updatedAt: now, projectId: "", clientId: "" }, pre || {});
+  WS.notes.push(n); saveWS(); STATE.nq = ""; go("note-" + n.id); var ti = $("n_title"); if (ti) ti.focus();
+}
+function one(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+
+/* ============================ events ============================ */
+var ACT = {
+  go: function (el) { go(el.dataset.to); },
+  burger: function () { $("shell").classList.toggle("open"); },
+  tab: function (el) { STATE.tabs[el.dataset.key] = el.dataset.tab; render(); },
+  newmenu: function () { STATE.menu = STATE.menu === "new" ? "" : "new"; render(); },
+  new: function (el) {
+    STATE.menu = ""; var k = el.dataset.kind, R = STATE.route;
+    var cid = el.dataset.client || (R.v === "client" ? R.id : ""), pid = el.dataset.project || (R.v === "project" ? R.id : "");
+    if (k === "client") clientForm(); else if (k === "project") projectForm(null, cid || (pid && STATE.M.P[pid] ? STATE.M.P[pid].p.clientId : ""));
+    else if (k === "task") taskForm(null, pid ? { projectId: pid } : cid ? { clientId: cid } : {});
+    else if (k === "note") newNote(pid ? { projectId: pid } : cid ? { clientId: cid } : {});
+    render();
+  },
+  editClient: function (el) { clientForm(one(WS.clients, el.dataset.id)); },
+  delClient: function (el) { var c = one(WS.clients, el.dataset.id); confirmDel(c.name, t("This can't be undone. Projects, tasks and notes linked to it stay, but lose the link."), function () { WS.clients = WS.clients.filter(function (x) { return x.id !== c.id; }); WS.projects.forEach(function (p) { if (p.clientId === c.id) p.clientId = ""; }); WS.tasks.forEach(function (k) { if (k.clientId === c.id) k.clientId = ""; }); WS.notes.forEach(function (n) { if (n.clientId === c.id) n.clientId = ""; }); STATE.route = { v: "clients", id: "" }; }); },
+  editProject: function (el) { projectForm(one(WS.projects, el.dataset.id)); },
+  delProject: function (el) { var p = one(WS.projects, el.dataset.id); confirmDel(p.name, t("This can't be undone. Projects, tasks and notes linked to it stay, but lose the link."), function () { WS.projects = WS.projects.filter(function (x) { return x.id !== p.id; }); WS.tasks.forEach(function (k) { if (k.projectId === p.id) { k.projectId = ""; k.clientId = p.clientId || ""; } }); WS.notes.forEach(function (n) { if (n.projectId === p.id) { n.projectId = ""; n.clientId = p.clientId || ""; } }); STATE.route = { v: "projects", id: "" }; }); },
+  editTask: function (el, ev) { if (ev.target.closest("[data-act=moveTask]")) return; taskForm(one(WS.tasks, el.dataset.id)); },
+  moveTask: function (el, ev) { ev.stopPropagation(); var k = one(WS.tasks, el.dataset.id), order = ["todo", "doing", "done"], i = order.indexOf(k.status || "todo") + (+el.dataset.d); k.status = order[Math.max(0, Math.min(2, i))]; saveWS(); render(); },
+  notePin: function (el) { var n = one(WS.notes, el.dataset.id); n.pinned = !n.pinned; saveWS(); render(); },
+  noteDel: function (el) { var n = one(WS.notes, el.dataset.id); confirmDel(n.title || t("Untitled note"), "", function () { WS.notes = WS.notes.filter(function (x) { return x.id !== n.id; }); STATE.noteSel = ""; STATE.route = { v: "notes", id: "" }; }); },
+  src: function (el) { var s = el.dataset.s; if (s === "git") fromGitHubClick(); else if (s === "file") $("file").click(); else load(demo(), function () { return t("Demo data (made up)"); }); },
+  lang: function () { L = L === "he" ? "en" : "he"; try { localStorage.setItem(LANG_KEY, L); } catch (e) {} chrome(); },
+  ws: function () { wsDialog(); }
+};
+document.addEventListener("click", function (e) {
+  var el = e.target.closest("[data-act]");
+  if (!el) { if ((STATE.menu || STATE.search) && !e.target.closest(".newwrap,.search")) { STATE.menu = ""; STATE.search = ""; render(); } return; }
+  var a = ACT[el.dataset.act]; if (a) a(el, e);
+});
+document.addEventListener("input", function (e) {
+  var id = e.target.id, f = STATE.flt;
+  if (id === "sq") { STATE.search = e.target.value; var old = $("top").querySelector(".results"); if (old) old.remove(); if (STATE.search) $("top").querySelector(".search").insertAdjacentHTML("beforeend", searchHTML(STATE.M)); }
+  else if (id === "fq") { f.q = e.target.value; render(); }
+  else if (id === "tq") { STATE.tflt.q = e.target.value; render(); }
+  else if (id === "nq") { STATE.nq = e.target.value; var it = $("nitems"); if (it) it.innerHTML = noteListHTML(STATE.M); }
+  else if (id === "n_title" || id === "n_body") {
+    var n = one(WS.notes, STATE.noteSel); if (!n) return;
+    n[id === "n_title" ? "title" : "body"] = e.target.value; n.updatedAt = new Date().toISOString(); saveWS();
+    var on = document.querySelector(".ni.on"); if (on) { var tl = on.querySelector(".tl"); if (tl) tl.textContent = n.title || t("Untitled note"); var ex = on.querySelector(".ex"); if (ex) ex.textContent = excerpt(n.body); }
+  }
+});
+document.addEventListener("change", function (e) {
+  var id = e.target.id, f = STATE.flt;
+  if (id === "fc") f.client = e.target.value; else if (id === "fs") f.status = e.target.value; else if (id === "fd") f.done = e.target.checked;
+  else if (id === "fi") { f.internal = e.target.checked; if (!f.internal && f.client && (STATE.M.clients[f.client] || {}).isInternal) f.client = ""; }
+  else if (id === "tstat") STATE.tflt.status = e.target.value; else if (id === "tcl") STATE.tflt.client = e.target.value;
+  else if (id === "n_link") { var n = one(WS.notes, STATE.noteSel); if (n) { applyLink(n, e.target.value); n.updatedAt = new Date().toISOString(); saveWS(); } }
+  else return;
+  render();
+});
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && (STATE.search || STATE.menu)) { STATE.search = ""; STATE.menu = ""; render(); } });
+
+/* ============================ the workspace file ============================ */
+function wsDialog() {
+  var json = JSON.stringify({ app: "galil-dashboard-workspace", version: 1, data: WS }, null, 1), cnt = WS.clients.length + WS.projects.length + WS.tasks.length + WS.notes.length;
+  FORM = null; var old = $("frmDel"); if (old) old.remove();
+  $("frmT").textContent = t("Export / import"); $("frmE").textContent = "";
+  $("frmB").innerHTML = "<p class=\"muted\" style=\"margin:0 0 10px\">" + esc(t("Your clients, projects, tasks and notes added here are kept in this browser. WorkDesk is never changed. Export them to keep a copy or move them to another computer.")) + "</p>" +
+    "<div class=\"fld\"><label>" + t("Export workspace") + " (" + cnt + ")</label><textarea id=\"wsOut\" readonly style=\"min-height:110px;font-family:var(--mono);font-size:12px\"></textarea></div>" +
+    "<div class=\"row\" style=\"margin:0 0 6px;justify-content:flex-start\"><button type=\"button\" class=\"btn sm\" id=\"wsCopy\">" + t("Copy") + "</button><button type=\"button\" class=\"btn sm\" id=\"wsDl\">" + t("Download") + "</button><button type=\"button\" class=\"btn sm\" id=\"wsImp\">" + t("Import workspace") + "</button></div>";
+  $("wsOut").value = json;
+  $("frmC").textContent = t("Close"); $("frmOk").style.display = "none"; $("frm").showModal();
+  $("wsCopy").onclick = function () { try { navigator.clipboard.writeText(json).then(function () { $("wsCopy").textContent = t("Copied"); }, function () { $("wsOut").select(); }); } catch (e) { $("wsOut").select(); } };
+  $("wsDl").onclick = function () { try { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = "galil-workspace.json"; a.click(); } catch (e) { $("wsOut").select(); } };
+  $("wsImp").onclick = function () { $("wsfile").click(); };
+}
+$("frm").addEventListener("close", function () { $("frmOk").style.display = ""; });
+$("wsfile").addEventListener("change", function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  f.text().then(function (txt) {
+    var o = JSON.parse(txt); o = o && o.app === "galil-dashboard-workspace" ? o.data : o; if (!o || typeof o !== "object") throw new Error("x");
+    var n = 0;
+    ["clients", "projects", "tasks", "notes"].forEach(function (k) { if (!Array.isArray(o[k])) return; o[k].forEach(function (x) { if (!x || !x.id) return; var i = -1; WS[k].forEach(function (y, j) { if (y.id === x.id) i = j; }); if (i >= 0) WS[k][i] = x; else WS[k].push(x); n++; }); });
+    saveWS(); $("frm").close(); render(); var s = document.querySelector(".side .src"); if (s) s.textContent = t("Imported {0} items.", n);
+  }).catch(function () { $("frmE").textContent = t("That isn't a workspace file."); });
+  e.target.value = "";
+});
+
+/* ============================ WorkDesk data sources (read only) ============================ */
 function load(db, label) {
   if (!db || !Array.isArray(db.projects)) throw new Error(t("That isn't WorkDesk data."));
   ["clients", "projects", "workOrders", "budgets", "assignments", "entries", "users"].forEach(function (k) { if (!Array.isArray(db[k])) db[k] = []; });
-  STATE.db = db; STATE.srcFn = label; STATE.flt = { client: "", status: "", q: "", internal: false, done: false };
-  $("src").textContent = label(); render();
+  STATE.db = db; STATE.srcFn = label; STATE.loading = false; STATE.flt = { client: "", status: "", q: "", internal: false, done: false }; render();
 }
-function fail(m) { $("app").innerHTML = "<div class=\"empty\" style=\"color:var(--bad)\">" + esc(m) + "</div>"; }
+function fail(m) { STATE.loading = false; render(); $("app").insertAdjacentHTML("afterbegin", "<div class=\"panel\" style=\"margin-bottom:14px\"><div class=\"empty\" style=\"color:var(--bad)\">" + esc(m) + "</div></div>"); }
 function unwrap(o) { return o && o.app === "galil-workdesk" && o.data ? o.data : o; }
-
 function fromGitHub(token) {
+  STATE.loading = true; render();
   var url = "https://api.github.com/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(CFG.branch);
   return fetch(url, { headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw+json" } }).then(function (res) {
     if (res.status === 401 || res.status === 403) throw new Error(t("GitHub refused the token. Check that it can read {0}.", CFG.owner + "/" + CFG.repo));
     if (res.status === 404) throw new Error(t("No WorkDesk data found on the {0} branch yet.", CFG.branch));
     if (!res.ok) throw new Error(t("GitHub answered {0}.", res.status));
     return res.json();
-  }).then(function (o) { var at = new Date(); load(unwrap(o), function () { return t("Live · GitHub {0} · {1}", CFG.branch, at.toLocaleTimeString(L === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })); }); });
+  }).then(function (o) { var at = new Date(); load(unwrap(o), function () { return t("Live · GitHub {0} · {1}", CFG.branch, at.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" })); }); });
 }
-$("bGit").addEventListener("click", function () {
-  var t = ""; try { t = localStorage.getItem(CFG.tokenKey) || ""; } catch (e) {}
-  if (t) { $("src").textContent = t("Loading…"); fromGitHub(t).catch(function (e) { fail(e.message); $("src").textContent = t("Load failed"); }); }
+function savedToken() { try { return localStorage.getItem(CFG.tokenKey) || ""; } catch (e) { return ""; } }
+function fromGitHubClick() {
+  var tk = savedToken();
+  if (tk) fromGitHub(tk).catch(function (e) { fail(e.message); });
   else { $("dlgErr").textContent = ""; $("tok").value = ""; $("dlg").showModal(); }
-});
+}
 $("dlgCancel").addEventListener("click", function () { $("dlg").close(); });
 $("dlgForm").addEventListener("submit", function (e) {
-  var t = $("tok").value.trim(); if (!t) { e.preventDefault(); return; }
-  fromGitHub(t).then(function () { try { localStorage.setItem(CFG.tokenKey, t); } catch (x) {} }).catch(function (x) { fail(x.message); $("src").textContent = t("Load failed"); });
+  e.preventDefault(); var tk = $("tok").value.trim(); if (!tk) return; $("dlg").close();
+  fromGitHub(tk).then(function () { try { localStorage.setItem(CFG.tokenKey, tk); } catch (x) {} }).catch(function (x) { fail(x.message); });
 });
-$("bFile").addEventListener("click", function () { $("file").click(); });
 $("file").addEventListener("change", function (e) {
   var f = e.target.files[0]; if (!f) return;
   f.text().then(function (txt) { load(unwrap(JSON.parse(txt)), function () { return t("File · {0}", f.name); }); }).catch(function (x) { fail(x.message || t("Couldn't read that file.")); });
@@ -383,10 +926,10 @@ $("file").addEventListener("change", function (e) {
 
 /* demo: a small made-up portfolio, dated relative to today */
 function demo() {
-  var t = todayD(), D = function (n) { var d = new Date(t); d.setDate(d.getDate() + n); return ymd(d); }, seedN = 7;
+  var t0 = todayD(), D = function (n) { var d = new Date(t0); d.setDate(d.getDate() + n); return ymd(d); }, seedN = 7;
   var rnd = function () { seedN = (seedN * 9301 + 49297) % 233280; return seedN / 233280; };
   var users = [["u1", "Danny Gelman"], ["u2", "Kfir Aharon"], ["u3", "Ranit Levi"], ["u4", "Eitan Cohen"], ["u5", "Inbar Peretz"], ["u6", "Dennis Roth"], ["u7", "Amy Katz"]].map(function (u) { return { id: u[0], name: u[1], isActive: true }; });
-  var clients = [["c1", "IAI"], ["c2", "Elbit Systems"], ["c3", "Mobileye"], ["c4", "Carmel Medical Devices"], ["c5", "Galilee Water Systems"], ["c0", "GALIL (internal)", 1]].map(function (c) { return { id: c[0], name: c[1], isInternal: !!c[2] }; });
+  var clients = [["c1", "IAI", "IAI"], ["c2", "Elbit Systems", "ELB"], ["c3", "Mobileye", "MOB"], ["c4", "Carmel Medical Devices", "CMD"], ["c5", "Galilee Water Systems", "GWS"], ["c0", "GALIL (internal)", "GAL", 1]].map(function (c) { return { id: c[0], name: c[1], initials: c[2], isInternal: !!c[3], contactName: c[3] ? "" : "—" }; });
   /* id, client, name, status, owner, start, end, budget hours, share of budget already used, writers */
   var P = [["p1", "c1", "Radar Suite — Operator Manual", "Active", "u1", -120, 25, 600, .78, ["u4", "u6"]], ["p2", "c2", "Avionics Help System", "WIP", "u1", -150, -9, 420, 1.12, ["u4", "u6", "u7"]],
     ["p3", "c3", "SDK Documentation Refresh", "Active", "u2", -90, 70, 500, .35, ["u6", "u7"]], ["p4", "c4", "Infusion Pump — IFU & Service Manual", "Final Draft", "u3", -200, 9, 380, .9, ["u5", "u4"]],
@@ -403,28 +946,29 @@ function demo() {
       db.budgets.push({ id: "b" + wid, clientId: r[1], projectId: r[0], workOrderId: wid, basis: i ? "Hours" : (r[0] === "p4" ? "Pages" : "Money"), hours: bud, amount: i ? null : bud * 300, rate: i ? null : 300, units: r[0] === "p4" && !i ? 400 : null, produced: r[0] === "p4" && !i ? 330 : undefined, unitName: r[0] === "p4" && !i ? "pages" : "" });
     });
     r[9].concat([r[4]]).forEach(function (u, i) { db.assignments.push({ id: "a" + r[0] + u, userId: u, projectId: r[0], workOrderId: u === r[4] ? null : wos[i % 2], allowanceHours: u === r[4] ? null : 120 }); });
-    var target = r[7] * r[8], days = 0, per = target / 120;                     // spread the hours over the past 120 days
-    for (var k = 1; k <= 120 && r[3] !== "Blocked" || k <= 120 && k > 30; k++) {
-      var d = new Date(t); d.setDate(d.getDate() - k); if (d.getDay() === 5 || d.getDay() === 6) continue;
+    var target = r[7] * r[8], per = target / 120;                              // spread the hours over the past 120 days
+    for (var k = 1; k <= 120; k++) {
+      if (r[3] === "Blocked" && k <= 30) continue;
+      var d = new Date(t0); d.setDate(d.getDate() - k); if (d.getDay() === 5 || d.getDay() === 6) continue;
       if (r[3] === "Pending Information" && k < 20) continue;
       r[9].concat([r[4]]).forEach(function (u, i) { if (rnd() < .55) db.entries.push({ id: "e" + r[0] + k + u, type: "Work", date: ymd(d), assignee: u, projectId: r[0], workOrderId: u === r[4] ? null : wos[i % 2], clientId: r[1], yellow: u === r[4] ? 0 : Math.max(1, Math.round(per * (1 + rnd()) / (r[9].length || 1) * 1.4)), blue: u === r[4] ? 1 : 0, red: 0, status: "registered" }); });
     }
   });
   return db;
 }
+
+/* ============================ language, start ============================ */
 function chrome() {
-  document.documentElement.lang = L; document.documentElement.dir = L === "he" ? "rtl" : "ltr"; document.title = "GALIL — " + t("Project dashboard");
-  $("hTitle").textContent = t("Project dashboard"); $("bGit").textContent = t("Load from GitHub"); $("bFile").textContent = t("Open backup file…"); $("bDemo").textContent = t("Demo data");
+  document.documentElement.lang = L; document.documentElement.dir = L === "he" ? "rtl" : "ltr"; document.title = "GALIL — " + t("Projects");
   $("dT").textContent = t("Connect to GitHub"); $("dP").innerHTML = t("Paste a GitHub access token that can read the <code>workdesk-data</code> branch. It is kept in this browser only (the Employee Portal uses the same one).");
   $("tok").placeholder = t("GitHub access token"); $("dlgCancel").textContent = t("Cancel"); $("dlgOk").textContent = t("Connect");
-  if (STATE.db) { render(); } else { $("src").textContent = t("No data loaded"); $("app").innerHTML = "<div class=\"empty\">" + t("Choose a data source above. <b>Load from GitHub</b> reads WorkDesk live; <b>Demo data</b> shows how the page works.") + "</div>"; }
+  render();
 }
-$("bLang").addEventListener("click", function () {
-  L = L === "he" ? "en" : "he"; try { localStorage.setItem(LANG_KEY, L); } catch (e) {}
-  chrome(); if (STATE.db) $("src").textContent = STATE.srcFn();
-});
-$("bDemo").addEventListener("click", function () { load(demo(), function () { return t("Demo data (made up)"); }); });
-chrome();
+(function start() {
+  STATE.route = parseRoute(location.hash); if (STATE.route.v === "notes" && STATE.route.id) STATE.noteSel = STATE.route.id;
+  chrome();
+  var tk = savedToken(); if (tk && /^https?:$/.test(location.protocol)) fromGitHub(tk).catch(function () { STATE.loading = false; render(); });   /* open on the live data when this browser has the portal's token */
+})();
 </script>
 </body>
 </html>
