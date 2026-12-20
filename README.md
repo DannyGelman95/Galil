@@ -5,10 +5,10 @@ The GALIL website and the GALIL Employee Portal.
 ```
 Website/            The public website — React + Material UI, English and Hebrew.
 Welcome/            A standalone page inviting employees to the Employee Portal.
-Dashboard/          GALIL Projects — a standalone page in Taskana's style: side navigation, a
-                    dashboard (budget and hours, deadlines and risk, team workload), a page for
-                    every client and project, tasks and notes. Reads WorkDesk's data (never
-                    changes it); what you add is kept in the browser. English and Hebrew.
+Projects/           GALIL Projects — a standalone product in Taskana's style with its own
+                    database (projects-data.json on the projects-data branch, saved with the
+                    portal's GitHub token): clients, projects, tasks, notes, people, budgets and
+                    logged hours, plus a dashboard for risk and workload. English and Hebrew.
 Employee Portal/    The Employee Portal — WorkDesk, Taskana, the Handbook, the
                     Knowledge Base, Model Studio and HR behind one sign-in,
                     English and Hebrew.
