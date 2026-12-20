@@ -20,6 +20,7 @@
 
   No libraries, no build step.
 -->
+<script>try{var __t=localStorage.getItem("galil-workdesk-theme");if(__t==="light"||__t==="dark")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 <style>
 :root{
   --font:"Noto Sans","Noto Sans Hebrew","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
@@ -30,10 +31,15 @@
   --ok:#1F7A35;--okbg:#E6F4E8;--warn:#7A5407;--warnbg:#FEF6E7;--bad:#C0392B;--badbg:#FBEBE9;--info:#1E548F;--infobg:#E8F1FC;--grey:#858B95;--greybg:#EBEDF1;
   --meter-ok:#2E9E5B;--meter-warn:#EDA100;--meter-bad:#C0392B;
   --shadow:0 1px 2px rgba(31,58,102,.05),0 6px 18px rgba(31,58,102,.06)}
-@media(prefers-color-scheme:dark){:root{
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --bg:#0D1118;--panel:#151A22;--panel2:#1A2029;--ink:#E0E6EF;--muted:#969EAD;--line:#29303B;--brand:#8FB0E8;--deep:#F5A04A;
   --side-bg:#11151D;--side-tx:#E0E6EF;--side-dim:#969EAD;--side-hover:#1B212B;--side-on:#212833;--side-line:#252B36;
   --ok:#6FD08A;--okbg:#12301C;--warn:#EDBE5C;--warnbg:#33290F;--bad:#F0807A;--badbg:#3A1A1A;--info:#8DB8F0;--infobg:#16264A;--greybg:#222833;--shadow:none}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#0D1118;--panel:#151A22;--panel2:#1A2029;--ink:#E0E6EF;--muted:#969EAD;--line:#29303B;--brand:#8FB0E8;--deep:#F5A04A;
+  --side-bg:#11151D;--side-tx:#E0E6EF;--side-dim:#969EAD;--side-hover:#1B212B;--side-on:#212833;--side-line:#252B36;
+  --ok:#6FD08A;--okbg:#12301C;--warn:#EDBE5C;--warnbg:#33290F;--bad:#F0807A;--badbg:#3A1A1A;--info:#8DB8F0;--infobg:#16264A;--greybg:#222833;--shadow:none}
+:root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
@@ -66,6 +72,8 @@ a{color:inherit}
 .side .me .row2{display:flex;flex-wrap:wrap;gap:6px}
 .side .me button{background:var(--side-on);border:1px solid var(--side-line);border-radius:7px;padding:3px 8px;cursor:pointer;font-size:12px;color:var(--side-tx)}
 .side .me button:hover{border-color:var(--leaf)}
+.side .me .row2 button .ico{display:block;width:15px;height:15px;margin:auto}
+.side .me .pair button{flex:1}
 /* ---- main ---- */
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:12px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
@@ -92,7 +100,8 @@ h1.pt{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
 .ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .ph .sub{color:var(--muted)}
 .badge{width:44px;height:44px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
-@media(prefers-color-scheme:dark){.badge,.brand .logo{color:#0D1118}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .badge,:root:not([data-theme="light"]) .brand .logo{color:#0D1118}}
+:root[data-theme="dark"] .badge,:root[data-theme="dark"] .brand .logo{color:#0D1118}
 .badge.sm{width:34px;height:34px;border-radius:9px;font-size:12px}
 /* ---- controls ---- */
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:550;white-space:nowrap;color:var(--ink)}
@@ -252,6 +261,13 @@ var DAY = 864e5;
 var LANG_KEY = "galil-portal-lang", L = "en";
 try { L = localStorage.getItem(LANG_KEY) === "he" ? "he" : "en"; } catch (e) {}
 
+/* ============================ theme (the portal's own setting) ============================ */
+var THEME_KEY = "galil-workdesk-theme", THEME_NAME = { auto: "Auto", light: "Light", dark: "Dark" }, THEME_ICON = { auto: "auto", light: "sun", dark: "moon" };
+function themeMode() { try { var v = localStorage.getItem(THEME_KEY); return v === "light" || v === "dark" ? v : "auto"; } catch (e) { return document.documentElement.getAttribute("data-theme") || "auto"; } }
+function setTheme(m) {
+  try { if (m === "auto") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, m); } catch (e) {}
+  if (m === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", m);
+}
 /* ============================ Hebrew ============================ */
 var HE = {
 "Projects":"פרויקטים","Dashboard":"לוח בקרה","Clients":"לקוחות","Tasks":"משימות","Notes":"הערות",
@@ -293,7 +309,7 @@ var HE = {
 "Showing everything linked to this client.":"מוצג כל מה שמקושר ללקוח זה.","Open":"פתוחים","Due":"יעד","Overdue":"באיחור","Menu":"תפריט","Language":"שפה",
 "Start by loading WorkDesk data from the sidebar, or add your own clients and projects.":"התחילו בטעינת נתוני WorkDesk מהתפריט הצדדי, או הוסיפו לקוחות ופרויקטים משלכם.",
 "Tasks and notes you add are kept in this browser (see Export / import).":"משימות והערות שתוסיפו נשמרות בדפדפן זה (ראו ייצוא / ייבוא).",
-"{0} overdue":"{0} באיחור","{0} projects":"{0} פרויקטים","1 project":"פרויקט אחד","Next end":"סיום הבא","Portfolio by status":"התיק לפי סטטוס","Data source":"מקור הנתונים",
+"{0} overdue":"{0} באיחור","Theme":"ערכת נושא","Auto":"אוטומטי","Light":"בהיר","Dark":"כהה","{0} projects":"{0} פרויקטים","1 project":"פרויקט אחד","Next end":"סיום הבא","Portfolio by status":"התיק לפי סטטוס","Data source":"מקור הנתונים",
 "Read live from the workdesk-data branch, with the portal's token.":"קריאה חיה מהענף workdesk-data, עם האסימון של הפורטל.","A WorkDesk backup from your computer (Management → Data → Export).":"גיבוי של WorkDesk מהמחשב (ניהול ← נתונים ← ייצוא).","Made-up data, to try the page.":"נתונים מומצאים, כדי לנסות את הדף.",
 "Choose where WorkDesk's data comes from. It is only read, never changed.":"בחרו מאיפה מגיעים נתוני WorkDesk. הם נקראים בלבד ולעולם לא משתנים.","Welcome to GALIL Projects":"ברוכים הבאים ל-GALIL פרויקטים","Start by choosing where WorkDesk's data comes from, or add your own clients and projects.":"התחילו בבחירת מקור הנתונים של WorkDesk, או הוסיפו לקוחות ופרויקטים משלכם."
 };
@@ -324,6 +340,9 @@ var ICONS = {
   tasks: "<rect x='4' y='4' width='16' height='16' rx='3'/><path d='m8.5 12 2.5 2.5 4.5-5'/>",
   notes: "<path d='M5 3h10l4 4v14H5z'/><path d='M15 3v4h4M8.5 12h7M8.5 16h5'/>",
   plus: "<path d='M12 5v14M5 12h14'/>", right: "<path d='m9 6 6 6-6 6'/>", left: "<path d='m15 6-6 6 6 6'/>", menu: "<path d='M4 7h16M4 12h16M4 17h16'/>",
+  sun: "<circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/>",
+  moon: "<path d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/>",
+  auto: "<circle cx='12' cy='12' r='9'/><path d='M12 3v18'/><path d='M12 3a9 9 0 0 1 0 18z' fill='currentColor'/>",
   pin: "<path d='M9 3h6l-1 6 3 3H7l3-3zM12 12v9'/>", trash: "<path d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/>", edit: "<path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/>"
 };
 function ico(n) { return "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">" + ICONS[n] + "</svg>"; }
@@ -498,8 +517,8 @@ function sideHTML(M) {
     var s = clientStats(M, c.id), on = R.v === "client" && R.id === c.id;
     h += "<button class=\"vw " + (on ? "on" : "") + "\" data-act=\"go\" data-to=\"client-" + esc(c.id) + "\"><span class=\"dot " + (s.open ? s.health : "") + "\"></span><span class=\"lbl\">" + esc(c.name) + "</span>" + (s.open ? "<span class=\"count dim\">" + s.open + "</span>" : "") + "</button>";
   });
-  h += "</nav><div class=\"grow\"></div><div class=\"me\"><button class=\"srcbtn\" data-act=\"srcdlg\" title=\"" + esc(t("Data source")) + "\"><span class=\"lv " + (STATE.db ? "on" : "") + "\"></span><span class=\"t src\">" + esc(STATE.loading ? t("Loading…") : STATE.srcFn ? STATE.srcFn() : t("No data loaded")) + "</span></button><div class=\"row2\">" +
-    "<button data-act=\"ws\">" + t("Export / import") + "</button><button data-act=\"lang\" aria-label=\"" + t("Language") + "\">EN / עב</button></div></div>";
+  h += "</nav><div class=\"grow\"></div><div class=\"me\"><button class=\"srcbtn\" data-act=\"srcdlg\" title=\"" + esc(t("Data source")) + "\"><span class=\"lv " + (STATE.db ? "on" : "") + "\"></span><span class=\"t src\">" + esc(STATE.loading ? t("Loading…") : STATE.srcFn ? STATE.srcFn() : t("No data loaded")) + "</span></button><button data-act=\"ws\">" + t("Export / import") + "</button><div class=\"row2 pair\">" +
+    "<button data-act=\"theme\" title=\"" + esc(t("Theme") + ": " + t(THEME_NAME[themeMode()])) + "\" aria-label=\"" + esc(t("Theme") + ": " + t(THEME_NAME[themeMode()])) + "\">" + ico(THEME_ICON[themeMode()]) + "</button><button data-act=\"lang\" aria-label=\"" + t("Language") + "\">EN / עב</button></div></div>";
   return h;
 }
 
@@ -639,7 +658,7 @@ function filterBar(M) {
     "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> " + t("Show Done") + "</label><label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> " + t("Include internal") + "</label></div>";
 }
 function projectRow(M, r, withClient) {
-  return "<tr data-act=\"go\" data-to=\"project-" + esc(r.p.id) + "\"><td><span class=\"nm\">" + esc(r.p.name) + "</span>" + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + (r.p.local ? " " + chip("info", t("Local")) : "") + (withClient ? "<div class=\"muted\">" + esc(r.client ? r.client.name : "") + "</div>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td class=\"nw\">" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num nw\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + healthChips(r, 2) + "</td></tr>";
+  return "<tr data-act=\"go\" data-to=\"project-" + esc(r.p.id) + "\"><td><span class=\"nm\">" + esc(r.p.name) + "</span>" + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + (r.p.local ? " " + chip("info", t("Local")) : "") + (withClient ? "<div class=\"muted\">" + esc(r.client ? r.client.name : "") + "</div>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td class=\"nw\">" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td class=\"nw\">" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num nw\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + healthChips(r, 2) + "</td></tr>";
 }
 function PHEAD() { return "<th>" + t("Project") + "</th><th>" + t("Status") + "</th><th>" + t("Owner") + "</th><th>" + t("Ends") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th>" + t("Health") + "</th>"; }
 function pgProjects(M) {
@@ -735,8 +754,8 @@ function board(M, tasks) {
     }).join("") + "</div>";
   }).join("") + "</div>";
 }
-function taskTable(M, tasks) {
-  if (!tasks.length) return "<div class=\"panel\">" + empty(t("No tasks yet.")) + "</div>";
+function taskTable(M, tasks, addAttrs) {
+  if (!tasks.length) return "<div class=\"panel\">" + empty(t("No tasks yet."), addAttrs != null ? "<br>" + addBtn("new", t("Add task"), addAttrs) : "") + "</div>";
   tasks = tasks.slice().sort(function (a, b) { return (a.status === "done") - (b.status === "done") || String(a.due || "9").localeCompare(String(b.due || "9")); });
   return "<div class=\"panel\"><table><thead><tr><th>" + t("Task") + "</th><th>" + t("Linked to") + "</th><th>" + t("Status") + "</th><th>" + t("Due") + "</th><th>" + t("Assigned to") + "</th></tr></thead><tbody>" + tasks.map(function (k) {
     return "<tr data-act=\"editTask\" data-id=\"" + esc(k.id) + "\"><td class=\"nm\" style=\"" + (k.status === "done" ? "text-decoration:line-through;color:var(--muted)" : "") + "\">" + esc(k.title) + "</td><td class=\"muted\">" + esc(linkLabel(M, k) || "—") + "</td><td>" + chip(k.status === "done" ? "ok" : k.status === "doing" ? "info" : "", taskStLabel(k.status)) + "</td><td>" + (dueChip(M, k) || "<span class=\"muted\">—</span>") + "</td><td>" + esc(k.assigneeId ? userName(M.users, k.assigneeId) : "—") + "</td></tr>";
@@ -749,7 +768,7 @@ function pgTasks(M) {
   return "<div class=\"ph\"><h1 class=\"pt\">" + t("Tasks") + "</h1><div class=\"sp\"></div>" + addBtn("new", t("Add task"), "data-kind=\"task\"") + "</div>" +
     "<div class=\"bar\"><input type=\"search\" id=\"tq\" placeholder=\"" + esc(t("Search tasks…")) + "\" value=\"" + esc(f.q) + "\"><select id=\"tstat\"><option value=\"\">" + t("All statuses") + "</option>" + TASK_ST.map(function (s) { return "<option value=\"" + s[0] + "\"" + (f.status === s[0] ? " selected" : "") + ">" + t(s[1]) + "</option>"; }).join("") + "</select>" +
     "<select id=\"tcl\"><option value=\"\">" + t("All clients") + "</option>" + clients.map(function (c) { return "<option value=\"" + esc(c.id) + "\"" + (f.client === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select></div>" +
-    taskTable(M, list) + "<div class=\"note\">" + t("Tasks and notes you add are kept in this browser (see Export / import).") + "</div>";
+    taskTable(M, list, "data-kind=\"task\"") + "<div class=\"note\">" + t("Tasks and notes you add are kept in this browser (see Export / import).") + "</div>";
 }
 
 /* ---------------- notes ---------------- */
@@ -872,6 +891,7 @@ var ACT = {
   noteDel: function (el) { var n = one(WS.notes, el.dataset.id); confirmDel(n.title || t("Untitled note"), "", function () { WS.notes = WS.notes.filter(function (x) { return x.id !== n.id; }); STATE.noteSel = ""; STATE.route = { v: "notes", id: "" }; }); },
   src: function (el) { var s = el.dataset.s; if ($("frm").open) $("frm").close(); if (s === "git") fromGitHubClick(); else if (s === "file") $("file").click(); else load(demo(), function () { return t("Demo data (made up)"); }); },
   lang: function () { L = L === "he" ? "en" : "he"; try { localStorage.setItem(LANG_KEY, L); } catch (e) {} chrome(); },
+  theme: function () { var o = ["auto", "light", "dark"]; setTheme(o[(o.indexOf(themeMode()) + 1) % 3]); render(); },
   statusFilter: function (el) { STATE.flt.status = el.dataset.s; STATE.flt.done = el.dataset.s === "Done"; go("projects"); },
   srcdlg: function () { srcDialog(); },
   ws: function () { wsDialog(); }
