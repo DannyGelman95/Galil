@@ -102,7 +102,7 @@ h1.pt{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
 .btn.sm{padding:3px 9px;font-size:12.5px}
 .btn.bad{color:var(--bad)}
 .ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
 .kpi .n{font-size:25px;font-weight:700;line-height:1.1}.kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
 .kpi.bad .n{color:var(--bad)}.kpi.warn .n{color:var(--deep)}
@@ -186,11 +186,35 @@ dialog h2{margin:0 0 10px;font-size:17px}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .err{color:var(--bad);margin:6px 0 0}
 dialog input[type=password]{width:100%;margin:8px 0;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+/* ---- refinements ---- */
+:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0}
+.nw{white-space:nowrap}
+.cell span{white-space:nowrap}
+[dir=rtl] .nav-h,[dir=rtl] .brand small{letter-spacing:0;text-transform:none}
+.srcbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:var(--side-on);border:1px solid var(--side-line);border-radius:8px;padding:7px 9px;cursor:pointer;color:var(--side-tx);font-weight:600;font-size:12.5px}
+.srcbtn:hover{border-color:var(--leaf)}
+.srcbtn .lv{width:8px;height:8px;border-radius:50%;background:var(--grey);flex:none}.srcbtn .lv.on{background:var(--meter-ok)}
+.srcbtn span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.opt{display:flex;flex-direction:column;gap:4px;text-align:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;box-shadow:var(--shadow)}
+.opt:hover{border-color:var(--leaf)}.opt b{display:flex;gap:8px;align-items:center}.opt span{color:var(--muted);font-size:12.5px}
+.hero{text-align:center;padding:30px 10px 6px}.hero h2{margin:0 0 6px;font-size:20px}.hero p{margin:0 auto;max-width:520px;color:var(--muted)}
+.stack{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--panel2);gap:2px}
+.stack button{border:0;padding:0;cursor:pointer;min-width:6px}.stack button:hover{filter:brightness(1.12)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px}
+.legend button{display:flex;align-items:center;gap:6px;border:0;background:none;cursor:pointer;padding:0;color:var(--ink)}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}.legend b{font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+.dots i{width:9px;height:9px;border-radius:3px;background:var(--grey)}.dots i.ok{background:var(--meter-ok)}.dots i.warn{background:var(--meter-warn)}.dots i.bad{background:var(--meter-bad)}
+.card .next{color:var(--muted);font-size:12.5px;margin-top:8px}
+.backdrop{display:none}
 /* ---- phone ---- */
 @media(max-width:860px){
   .side{position:fixed;inset-block:0;inset-inline-start:0;z-index:40;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
   [dir=rtl] .side{transform:translateX(100%)}
   .shell.open .side{transform:none}
+  .shell.open .backdrop{display:block;position:fixed;inset:0;background:rgba(10,16,28,.4);z-index:35}
   .top .burger{display:inline-flex}.top{padding:10px 14px}.search input{width:130px}
   .content{padding:16px 14px 60px}.notes{grid-template-columns:1fr}.nitems{max-height:240px}
 }
@@ -198,6 +222,7 @@ dialog input[type=password]{width:100%;margin:8px 0;padding:7px 10px;border:1px 
 </head>
 <body>
 <div class="shell" id="shell">
+  <div class="backdrop" data-act="burger"></div>
   <aside class="side" id="side"></aside>
   <div class="main">
     <div class="top" id="top"></div>
@@ -267,7 +292,10 @@ var HE = {
 "Export workspace":"ייצוא סביבת העבודה","Import workspace":"ייבוא סביבת העבודה","Imported {0} items.":"יובאו {0} פריטים.","That isn't a workspace file.":"זה אינו קובץ סביבת עבודה.","Download":"הורדה",
 "Showing everything linked to this client.":"מוצג כל מה שמקושר ללקוח זה.","Open":"פתוחים","Due":"יעד","Overdue":"באיחור","Menu":"תפריט","Language":"שפה",
 "Start by loading WorkDesk data from the sidebar, or add your own clients and projects.":"התחילו בטעינת נתוני WorkDesk מהתפריט הצדדי, או הוסיפו לקוחות ופרויקטים משלכם.",
-"Tasks and notes you add are kept in this browser (see Export / import).":"משימות והערות שתוסיפו נשמרות בדפדפן זה (ראו ייצוא / ייבוא)."
+"Tasks and notes you add are kept in this browser (see Export / import).":"משימות והערות שתוסיפו נשמרות בדפדפן זה (ראו ייצוא / ייבוא).",
+"{0} overdue":"{0} באיחור","{0} projects":"{0} פרויקטים","1 project":"פרויקט אחד","Next end":"סיום הבא","Portfolio by status":"התיק לפי סטטוס","Data source":"מקור הנתונים",
+"Read live from the workdesk-data branch, with the portal's token.":"קריאה חיה מהענף workdesk-data, עם האסימון של הפורטל.","A WorkDesk backup from your computer (Management → Data → Export).":"גיבוי של WorkDesk מהמחשב (ניהול ← נתונים ← ייצוא).","Made-up data, to try the page.":"נתונים מומצאים, כדי לנסות את הדף.",
+"Choose where WorkDesk's data comes from. It is only read, never changed.":"בחרו מאיפה מגיעים נתוני WorkDesk. הם נקראים בלבד ולעולם לא משתנים.","Welcome to GALIL Projects":"ברוכים הבאים ל-GALIL פרויקטים","Start by choosing where WorkDesk's data comes from, or add your own clients and projects.":"התחילו בבחירת מקור הנתונים של WorkDesk, או הוסיפו לקוחות ופרויקטים משלכם."
 };
 function t(s) { var r = (L === "he" && HE[s]) || s, a = arguments; for (var i = 1; i < a.length; i++) r = r.replace("{" + (i - 1) + "}", a[i]); return r; }
 
@@ -282,7 +310,7 @@ function daysBetween(a, b) { return Math.round((b - a) / DAY); }
 function ltr(x) { return "<bdi dir=\"ltr\">" + x + "</bdi>"; }   /* numbers with units keep their order in right-to-left text */
 function fmt(n, dp) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: dp == null ? 0 : dp }); }
 function loc() { return L === "he" ? "he-IL" : "en-GB"; }
-function fmtDate(s) { var d = s instanceof Date ? s : parseD(s); return d ? d.toLocaleDateString(loc(), { day: "2-digit", month: "short", year: "numeric" }) : "—"; }
+function fmtDate(s) { var d = s instanceof Date ? s : parseD(s); if (!d) return "—"; var o = { day: "numeric", month: "short" }; if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric"; return d.toLocaleDateString(loc(), o); }
 function entryHours(e) { return (+e.red || 0) + (+e.yellow || 0) + (+e.blue || 0); }
 function byId(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; }
 function byName(a, b) { return String(a.name).localeCompare(String(b.name), L === "he" ? "he" : "en"); }
@@ -407,7 +435,7 @@ function taskClientId(M, k) { return k.projectId && M.P[k.projectId] ? M.P[k.pro
 function chip(k, x) { return "<span class=\"chip " + k + "\">" + esc(x) + "</span>"; }
 function statusChip(s) { var k = { "Active": "ok", "WIP": "info", "Final Draft": "info", "Blocked": "bad", "Pending Information": "warn", "Pending Review": "warn" }[s]; return chip(k || "", s ? t(s) : "—"); }
 function meter(r, label) {
-  if (r == null) return "<div class=\"cell\"><div class=\"meter none\"><i style=\"width:0\"></i></div><span class=\"muted\">" + t("no budget") + "</span></div>";
+  if (r == null) return "<div class=\"cell\"><div class=\"meter none\"><i style=\"width:0\"></i></div><span class=\"muted\" title=\"" + esc(t("no budget")) + "\">—</span></div>";
   var k = r > 1 ? "bad" : r >= .85 ? "warn" : "";
   return "<div class=\"cell\"><div class=\"meter " + k + "\"><i style=\"width:" + Math.min(100, Math.round(r * 100)) + "%\"></i></div><span>" + ltr(label || Math.round(r * 100) + "%") + "</span></div>";
 }
@@ -470,8 +498,7 @@ function sideHTML(M) {
     var s = clientStats(M, c.id), on = R.v === "client" && R.id === c.id;
     h += "<button class=\"vw " + (on ? "on" : "") + "\" data-act=\"go\" data-to=\"client-" + esc(c.id) + "\"><span class=\"dot " + (s.open ? s.health : "") + "\"></span><span class=\"lbl\">" + esc(c.name) + "</span>" + (s.open ? "<span class=\"count dim\">" + s.open + "</span>" : "") + "</button>";
   });
-  h += "</nav><div class=\"grow\"></div><div class=\"me\"><div class=\"src\">" + esc(STATE.loading ? t("Loading…") : STATE.srcFn ? STATE.srcFn() : t("No data loaded")) + "</div><div class=\"row2\">" +
-    "<button data-act=\"src\" data-s=\"git\">" + t("Load from GitHub") + "</button><button data-act=\"src\" data-s=\"file\">" + t("Open backup file…") + "</button><button data-act=\"src\" data-s=\"demo\">" + t("Demo data") + "</button></div><div class=\"row2\">" +
+  h += "</nav><div class=\"grow\"></div><div class=\"me\"><button class=\"srcbtn\" data-act=\"srcdlg\" title=\"" + esc(t("Data source")) + "\"><span class=\"lv " + (STATE.db ? "on" : "") + "\"></span><span class=\"t src\">" + esc(STATE.loading ? t("Loading…") : STATE.srcFn ? STATE.srcFn() : t("No data loaded")) + "</span></button><div class=\"row2\">" +
     "<button data-act=\"ws\">" + t("Export / import") + "</button><button data-act=\"lang\" aria-label=\"" + t("Language") + "\">EN / עב</button></div></div>";
   return h;
 }
@@ -507,22 +534,29 @@ function kpiRow(M, rows) {
   var ot = WS.tasks.filter(function (k) { return k.status !== "done"; }), od = ot.filter(function (k) { return k.due && parseD(k.due) < M.today; }).length;
   return "<div class=\"kpis\">" + kpi(open.length, t("Open projects")) + kpi(fmt(monthH) + " h", t("Hours this month")) +
     kpi(bh ? Math.round(hh / bh * 100) + "%" : "—", t("Budget used (open projects)"), bh && hh / bh > 1 ? "bad" : bh && hh / bh >= .85 ? "warn" : "") +
-    kpi(bad, t("Projects in trouble"), bad ? "bad" : "") + kpi(warn, t("Projects to watch"), warn ? "warn" : "") + kpi(ot.length, t("Open tasks")) + (od ? kpi(od, t("Overdue tasks"), "bad") : "") + "</div>";
+    kpi(bad, t("Projects in trouble"), bad ? "bad" : "") + kpi(warn, t("Projects to watch"), warn ? "warn" : "") + kpi(ot.length, t("Open tasks") + (od ? " · " + t("{0} overdue", od) : ""), od ? "bad" : "") + "</div>";
 }
 function pgDashboard(M) {
   var rows = visible(M, { client: "", status: "", q: "", internal: false, done: false });
   var h = "<div class=\"ph\"><h1 class=\"pt\">" + t("Dashboard") + "</h1></div>";
-  if (!STATE.db && !WS.projects.length && !WS.clients.length) return h + "<div class=\"panel\">" + empty(t("Start by loading WorkDesk data from the sidebar, or add your own clients and projects."), "<br>" + addBtn("new", t("Add client"), "data-kind=\"client\"")) + "</div>";
+  if (!STATE.db && !WS.projects.length && !WS.clients.length) return h + "<div class=\"hero\"><h2>" + t("Welcome to GALIL Projects") + "</h2><p>" + t("Start by choosing where WorkDesk's data comes from, or add your own clients and projects.") + "</p></div>" + srcOptions() + "<div style=\"text-align:center\">" + addBtn("new", t("Add client"), "data-kind=\"client\"") + "</div>";
   h += kpiRow(M, rows) + tabsBar("dash", [["overview", t("Overview")], ["budget", t("Budget & hours")], ["team", t("Team workload")]], "overview");
   var tab = curTab("dash", "overview");
   return h + (tab === "budget" ? tabBudget(M, rows) : tab === "team" ? tabTeam(M, rows) : tabRisk(M, rows));
+}
+var ST_COLOR = { "Active": "var(--meter-ok)", "WIP": "#2A78D6", "Draft A": "#8CC63E", "Draft B": "#5C8B22", "Final Draft": "#6250D6", "Pending Information": "#EDA100", "Pending Review": "#E87BA4", "Blocked": "var(--meter-bad)", "On hold": "#A0A5AD", "Done": "#6B7280" };
+function portfolio(rows) {
+  var c = {}; rows.forEach(function (r) { var s = r.p.status || "—"; c[s] = (c[s] || 0) + 1; });
+  var keys = PROJECT_STATUSES.filter(function (s) { return c[s]; }).concat(Object.keys(c).filter(function (s) { return PROJECT_STATUSES.indexOf(s) < 0; }));
+  if (!keys.length) return "";
+  return "<div class=\"card\" style=\"margin-bottom:14px\"><h3>" + t("Portfolio by status") + "</h3><div class=\"stack\">" + keys.map(function (s) { return "<button style=\"flex:" + c[s] + ";background:" + (ST_COLOR[s] || "var(--grey)") + "\" data-act=\"statusFilter\" data-s=\"" + esc(s) + "\" title=\"" + esc(t(s)) + " · " + c[s] + "\" aria-label=\"" + esc(t(s)) + " " + c[s] + "\"></button>"; }).join("") + "</div><div class=\"legend\">" + keys.map(function (s) { return "<button data-act=\"statusFilter\" data-s=\"" + esc(s) + "\"><i style=\"background:" + (ST_COLOR[s] || "var(--grey)") + "\"></i>" + esc(t(s)) + " <b>" + c[s] + "</b></button>"; }).join("") + "</div></div>";
 }
 function tabRisk(M, rows) {
   var items = [];
   rows.forEach(function (r) { if (r.open) r.flags.forEach(function (f) { items.push({ r: r, f: f }); }); });
   items.sort(function (a, b) { return b.f.s - a.f.s || (a.r.daysLeft == null ? 9e3 : a.r.daysLeft) - (b.r.daysLeft == null ? 9e3 : b.r.daysLeft); });
   var up = rows.filter(function (r) { return r.open && r.end; }).sort(function (a, b) { return a.end - b.end; }).slice(0, 12);
-  var h = "<div class=\"grid2\"><div class=\"card\"><h3>" + t("Needs attention ({0})", items.length) + "</h3>";
+  var h = portfolio(rows) + "<div class=\"grid2\"><div class=\"card\"><h3>" + t("Needs attention ({0})", items.length) + "</h3>";
   if (!items.length) h += "<div class=\"empty\">" + t("Nothing flagged. Every open project is on track.") + "</div>";
   items.slice(0, 40).forEach(function (i) { h += "<div class=\"risk\" data-act=\"go\" data-to=\"project-" + esc(i.r.p.id) + "\">" + chip(i.f.k, i.f.t) + "<div class=\"t\">" + esc(i.r.p.name) + "<small>" + esc(i.r.client ? i.r.client.name : "") + " · " + esc(userName(M.users, i.r.p.ownerUserId)) + "</small></div></div>"; });
   h += "</div><div class=\"card\"><h3>" + t("Next end dates") + "</h3>";
@@ -584,13 +618,18 @@ function pgClients(M) {
   h += "<div class=\"cards\">";
   list.forEach(function (c) {
     var s = clientStats(M, c.id);
-    h += "<div class=\"card link\" data-act=\"go\" data-to=\"client-" + esc(c.id) + "\"><div class=\"top2\"><div class=\"badge sm\">" + esc(c.initials || initials(c.name)) + "</div><div class=\"t\"><b>" + esc(c.name) + "</b><span class=\"muted\">" + esc(c.contactName || "") + "</span></div>" + (c.local ? "<span class=\"sp\"></span>" + chip("info", t("Local")) : "") + "</div>" +
+    h += "<div class=\"card link\" data-act=\"go\" data-to=\"client-" + esc(c.id) + "\"><div class=\"top2\"><div class=\"badge sm\">" + esc(c.initials || initials(c.name)) + "</div><div class=\"t\"><b>" + esc(c.name) + "</b><span class=\"muted\">" + esc(c.contactName || (s.projects.length === 1 ? t("1 project") : t("{0} projects", s.projects.length))) + "</span></div>" + (c.local ? "<span class=\"sp\"></span>" + chip("info", t("Local")) : "") + "</div>" +
       "<div class=\"stats\"><span><b>" + s.open + "</b> " + t("Open") + "</span><span><b>" + ltr(fmt(s.hours)) + "</b> h</span>" + (s.tasks ? "<span><b>" + s.tasks + "</b> " + t("Tasks") + "</span>" : "") + "</div>" +
-      meter(s.burn) + "<div style=\"margin-top:8px\">" + (s.bad ? chip("bad", t("Projects in trouble") + " " + s.bad) + " " : "") + (s.warn ? chip("warn", t("Projects to watch") + " " + s.warn) : "") + (!s.bad && !s.warn && s.open ? chip("ok", t("On track")) : "") + "</div></div>";
+      meter(s.burn) + "<div style=\"margin-top:8px\">" + (s.bad ? chip("bad", t("Projects in trouble") + " " + s.bad) + " " : "") + (s.warn ? chip("warn", t("Projects to watch") + " " + s.warn) : "") + (!s.bad && !s.warn && s.open ? chip("ok", t("On track")) : "") + "</div>" + clientDots(s) + clientNext(s) + "</div>";
   });
   return h + "</div>";
 }
 
+function clientDots(s) { var o = s.projects.filter(function (r) { return r.open; }); return o.length ? "<div class=\"dots\">" + o.map(function (r) { return "<i class=\"" + r.health + "\" title=\"" + esc(r.p.name) + "\"></i>"; }).join("") + "</div>" : ""; }
+function clientNext(s) {
+  var n = s.projects.filter(function (r) { return r.open && r.end; }).sort(function (a, b) { return a.end - b.end; })[0];
+  return n ? "<div class=\"next\">" + t("Next end") + ": " + fmtDate(n.p.endDate) + " · " + esc(n.p.name) + "</div>" : "";
+}
 /* ---------------- Projects ---------------- */
 function filterBar(M) {
   var f = STATE.flt, statuses = {}; M.projects.forEach(function (r) { if (r.p.status) statuses[r.p.status] = 1; });
@@ -600,7 +639,7 @@ function filterBar(M) {
     "<label class=\"chk\"><input type=\"checkbox\" id=\"fd\"" + (f.done ? " checked" : "") + "> " + t("Show Done") + "</label><label class=\"chk\"><input type=\"checkbox\" id=\"fi\"" + (f.internal ? " checked" : "") + "> " + t("Include internal") + "</label></div>";
 }
 function projectRow(M, r, withClient) {
-  return "<tr data-act=\"go\" data-to=\"project-" + esc(r.p.id) + "\"><td><span class=\"nm\">" + esc(r.p.name) + "</span>" + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + (r.p.local ? " " + chip("info", t("Local")) : "") + (withClient ? "<div class=\"muted\">" + esc(r.client ? r.client.name : "") + "</div>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td>" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + healthChips(r, 2) + "</td></tr>";
+  return "<tr data-act=\"go\" data-to=\"project-" + esc(r.p.id) + "\"><td><span class=\"nm\">" + esc(r.p.name) + "</span>" + (r.p.code ? " <span class=\"muted\">" + esc(r.p.code) + "</span>" : "") + (r.p.local ? " " + chip("info", t("Local")) : "") + (withClient ? "<div class=\"muted\">" + esc(r.client ? r.client.name : "") + "</div>" : "") + "</td><td>" + statusChip(r.p.status) + "</td><td>" + esc(userName(M.users, r.p.ownerUserId)) + "</td><td class=\"nw\">" + fmtDate(r.p.endDate) + "</td><td>" + meter(r.burn) + "</td><td class=\"num nw\">" + ltr(fmt(r.hours) + (r.budgetHours ? " / " + fmt(r.budgetHours) : "")) + "</td><td>" + healthChips(r, 2) + "</td></tr>";
 }
 function PHEAD() { return "<th>" + t("Project") + "</th><th>" + t("Status") + "</th><th>" + t("Owner") + "</th><th>" + t("Ends") + "</th><th>" + t("Budget used") + "</th><th class=\"num\">" + t("Hours") + "</th><th>" + t("Health") + "</th>"; }
 function pgProjects(M) {
@@ -831,8 +870,10 @@ var ACT = {
   moveTask: function (el, ev) { ev.stopPropagation(); var k = one(WS.tasks, el.dataset.id), order = ["todo", "doing", "done"], i = order.indexOf(k.status || "todo") + (+el.dataset.d); k.status = order[Math.max(0, Math.min(2, i))]; saveWS(); render(); },
   notePin: function (el) { var n = one(WS.notes, el.dataset.id); n.pinned = !n.pinned; saveWS(); render(); },
   noteDel: function (el) { var n = one(WS.notes, el.dataset.id); confirmDel(n.title || t("Untitled note"), "", function () { WS.notes = WS.notes.filter(function (x) { return x.id !== n.id; }); STATE.noteSel = ""; STATE.route = { v: "notes", id: "" }; }); },
-  src: function (el) { var s = el.dataset.s; if (s === "git") fromGitHubClick(); else if (s === "file") $("file").click(); else load(demo(), function () { return t("Demo data (made up)"); }); },
+  src: function (el) { var s = el.dataset.s; if ($("frm").open) $("frm").close(); if (s === "git") fromGitHubClick(); else if (s === "file") $("file").click(); else load(demo(), function () { return t("Demo data (made up)"); }); },
   lang: function () { L = L === "he" ? "en" : "he"; try { localStorage.setItem(LANG_KEY, L); } catch (e) {} chrome(); },
+  statusFilter: function (el) { STATE.flt.status = el.dataset.s; STATE.flt.done = el.dataset.s === "Done"; go("projects"); },
+  srcdlg: function () { srcDialog(); },
   ws: function () { wsDialog(); }
 };
 document.addEventListener("click", function (e) {
@@ -864,6 +905,14 @@ document.addEventListener("change", function (e) {
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && (STATE.search || STATE.menu)) { STATE.search = ""; STATE.menu = ""; render(); } });
 
 /* ============================ the workspace file ============================ */
+function srcOptions() {
+  return "<div class=\"opts\">" + [["git", t("Load from GitHub"), t("Read live from the workdesk-data branch, with the portal's token.")], ["file", t("Open backup file…"), t("A WorkDesk backup from your computer (Management → Data → Export).")], ["demo", t("Demo data"), t("Made-up data, to try the page.")]].map(function (o) { return "<button class=\"opt\" data-act=\"src\" data-s=\"" + o[0] + "\"><b>" + o[1] + "</b><span>" + o[2] + "</span></button>"; }).join("") + "</div>";
+}
+function srcDialog() {
+  FORM = null; var old = $("frmDel"); if (old) old.remove(); $("frmT").textContent = t("Data source"); $("frmE").textContent = "";
+  $("frmB").innerHTML = "<p class=\"muted\" style=\"margin:0\">" + t("Choose where WorkDesk's data comes from. It is only read, never changed.") + "</p>" + srcOptions();
+  $("frmC").textContent = t("Close"); $("frmOk").style.display = "none"; $("frm").showModal();
+}
 function wsDialog() {
   var json = JSON.stringify({ app: "galil-dashboard-workspace", version: 1, data: WS }, null, 1), cnt = WS.clients.length + WS.projects.length + WS.tasks.length + WS.notes.length;
   FORM = null; var old = $("frmDel"); if (old) old.remove();
@@ -929,7 +978,7 @@ function demo() {
   var t0 = todayD(), D = function (n) { var d = new Date(t0); d.setDate(d.getDate() + n); return ymd(d); }, seedN = 7;
   var rnd = function () { seedN = (seedN * 9301 + 49297) % 233280; return seedN / 233280; };
   var users = [["u1", "Danny Gelman"], ["u2", "Kfir Aharon"], ["u3", "Ranit Levi"], ["u4", "Eitan Cohen"], ["u5", "Inbar Peretz"], ["u6", "Dennis Roth"], ["u7", "Amy Katz"]].map(function (u) { return { id: u[0], name: u[1], isActive: true }; });
-  var clients = [["c1", "IAI", "IAI"], ["c2", "Elbit Systems", "ELB"], ["c3", "Mobileye", "MOB"], ["c4", "Carmel Medical Devices", "CMD"], ["c5", "Galilee Water Systems", "GWS"], ["c0", "GALIL (internal)", "GAL", 1]].map(function (c) { return { id: c[0], name: c[1], initials: c[2], isInternal: !!c[3], contactName: c[3] ? "" : "—" }; });
+  var clients = [["c1", "IAI", "IAI"], ["c2", "Elbit Systems", "ELB"], ["c3", "Mobileye", "MOB"], ["c4", "Carmel Medical Devices", "CMD"], ["c5", "Galilee Water Systems", "GWS"], ["c0", "GALIL (internal)", "GAL", 1]].map(function (c) { return { id: c[0], name: c[1], initials: c[2], isInternal: !!c[3], contactName: "" }; });
   /* id, client, name, status, owner, start, end, budget hours, share of budget already used, writers */
   var P = [["p1", "c1", "Radar Suite — Operator Manual", "Active", "u1", -120, 25, 600, .78, ["u4", "u6"]], ["p2", "c2", "Avionics Help System", "WIP", "u1", -150, -9, 420, 1.12, ["u4", "u6", "u7"]],
     ["p3", "c3", "SDK Documentation Refresh", "Active", "u2", -90, 70, 500, .35, ["u6", "u7"]], ["p4", "c4", "Infusion Pump — IFU & Service Manual", "Final Draft", "u3", -200, 9, 380, .9, ["u5", "u4"]],
